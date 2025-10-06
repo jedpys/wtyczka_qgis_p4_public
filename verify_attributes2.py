@@ -24,9 +24,13 @@
 from qgis.PyQt.QtCore import QSettings, QTranslator, QCoreApplication, QFile, QIODevice
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction, QFileDialog, QApplication
-from qgis.core import (QgsProject, Qgis, QgsSpatialIndex, QgsGeometry, QgsWkbTypes, QgsDxfExport,
-                       QgsCoordinateReferenceSystem, QgsPalLayerSettings, QgsVectorLayerSimpleLabeling,
-                       QgsTextFormat, QgsFeatureRequest)
+from qgis.core import (QgsProject, Qgis, QgsSpatialIndex, QgsGeometry, QgsWkbTypes, 
+                      QgsDxfExport, QgsCoordinateReferenceSystem, QgsVectorLayer,
+                      QgsField, QgsFeature, QgsSingleSymbolRenderer, QgsSymbol, 
+                      QgsSimpleMarkerSymbolLayer, QgsSimpleLineSymbolLayer, 
+                      QgsSimpleFillSymbolLayer, QgsPalLayerSettings, QgsTextFormat, 
+                      QgsVectorLayerSimpleLabeling, QgsTextBufferSettings, QgsLabeling,
+                      QgsTextBufferSettings)
 from qgis.utils import iface
 # Initialize Qt resources from file resources.py
 from .resources import *
@@ -276,6 +280,7 @@ class VerifyAttributes2:
     def check_zapas_intersects_kabel(self):
         layer_zapas = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0]
         layer_kabel = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
+        layer_name = layer_zapas.name()
 
         if layer_name not in self.error_features:
             self.error_features[layer_name] = {'features': [], 'errors': []}
@@ -398,7 +403,12 @@ class VerifyAttributes2:
 
     def run(self):
         """Run method that performs all the real work"""
-
+        from qgis.core import QgsSingleSymbolRenderer, QgsSymbol, QgsSimpleMarkerSymbolLayer, \
+                    QgsSimpleLineSymbolLayer, QgsSimpleFillSymbolLayer, QgsPalLayerSettings, \
+                    QgsTextFormat, QgsVectorLayerSimpleLabeling, QgsVectorLayer, QgsField, QgsFeature, \
+                    QgsLabeling
+        from qgis.PyQt.QtCore import QVariant
+        from qgis.PyQt.QtGui import QColor
         # Create the dialog with elements (after translation) and keep reference
         # Only create GUI ONCE in callback, so that it will only load when the plugin is started
         if self.first_start == True:
@@ -456,19 +466,29 @@ class VerifyAttributes2:
                 error_layer.updateFields()
                 
                 new_features = []
+                unique_features = {}
+                
                 for feature, error in zip(error_data['features'], error_data['errors']):
+                    feature_id = feature.id()
+                    if feature_id not in unique_features:
+                        unique_features[feature_id] = {
+                            'feature': feature,
+                            'errors': []
+                        }
+                    unique_features[feature_id]['errors'].append(error)
+                
+                for feature_data in unique_features.values():
                     new_feat = QgsFeature(error_layer.fields())
-                    attrs = feature.attributes()
-                    attrs.append(error)
+                    attrs = feature_data['feature'].attributes()
+                    if len(feature_data['errors']) > 1:
+                        attrs.append("Więcej niż 1 uwaga - sprawdź komentarze")
+                    else:
+                        attrs.append(feature_data['errors'][0])
                     new_feat.setAttributes(attrs)
-                    new_feat.setGeometry(feature.geometry())
+                    new_feat.setGeometry(feature_data['feature'].geometry())
                     new_features.append(new_feat)
                 
                 error_layer.dataProvider().addFeatures(new_features)
-                
-                from qgis.core import QgsSingleSymbolRenderer, QgsSymbol, QgsSimpleMarkerSymbolLayer, \
-                    QgsSimpleLineSymbolLayer, QgsSimpleFillSymbolLayer, QgsPalLayerSettings, \
-                    QgsTextFormat, QgsVectorLayerSimpleLabeling
 
                 if error_layer.geometryType() == QgsWkbTypes.PointGeometry:
                     symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.PointGeometry)
@@ -495,10 +515,19 @@ class VerifyAttributes2:
 
                 label_settings = QgsPalLayerSettings()
                 text_format = QgsTextFormat()
+                
+                # Set up text color and size
                 text_format.setColor(QColor(255, 0, 0))
                 text_format.setSize(10)
-                label_settings.setFormat(text_format)
                 
+                # Add white buffer around text
+                text_buffer = QgsTextBufferSettings()
+                text_buffer.setEnabled(True)
+                text_buffer.setSize(0.8)  # Thin buffer
+                text_buffer.setColor(QColor(255, 255, 255))  # White color
+                text_format.setBuffer(text_buffer)
+                
+                label_settings.setFormat(text_format)
                 label_settings.fieldName = "error_description"
                 label_settings.enabled = True
 
@@ -516,4 +545,3 @@ class VerifyAttributes2:
                 error_layer.triggerRepaint()
 
             print("koniec")
-
