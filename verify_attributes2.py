@@ -21,23 +21,19 @@
  *                                                                         *
  ***************************************************************************/
 """
-from qgis.PyQt.QtCore import QSettings, QTranslator, QCoreApplication, QFile, QIODevice, QVariant
-from qgis.PyQt.QtGui import QIcon, QColor
-from qgis.PyQt.QtWidgets import QAction, QFileDialog
-from qgis.core import (QgsProject, Qgis, QgsSpatialIndex, QgsGeometry, QgsWkbTypes, 
-                      QgsDxfExport, QgsCoordinateReferenceSystem, QgsVectorLayer,
-                      QgsField, QgsFeature, QgsSingleSymbolRenderer, QgsSymbol, 
-                      QgsSimpleMarkerSymbolLayer, QgsSimpleLineSymbolLayer, 
-                      QgsSimpleFillSymbolLayer, QgsPalLayerSettings, QgsTextFormat, 
-                      QgsVectorLayerSimpleLabeling, QgsTextBufferSettings, QgsLabeling)
+from qgis.PyQt.QtCore import QSettings, QTranslator, QCoreApplication, QFile, QIODevice
+from qgis.PyQt.QtGui import QIcon
+from qgis.PyQt.QtWidgets import QAction, QFileDialog, QApplication
+from qgis.core import (QgsProject, Qgis, QgsSpatialIndex, QgsGeometry, QgsWkbTypes, QgsDxfExport,
+                       QgsCoordinateReferenceSystem, QgsPalLayerSettings, QgsVectorLayerSimpleLabeling,
+                       QgsTextFormat, QgsFeatureRequest)
+from qgis.utils import iface
 # Initialize Qt resources from file resources.py
 from .resources import *
 # Import the code for the dialog
 from .verify_attributes2_dialog import VerifyAttributes2Dialog
 import os.path
-import csv
-# import ezdxf
-# from ezdxf.enums import TextEntityAlignment
+
 
 slownik = {
     'length': ['lenght', 'LENGTH', 'długość', 'DŁUGOŚĆ' 'dlugosc', 'DLUGOSC'],
@@ -92,7 +88,13 @@ class VerifyAttributes2:
         # Must be set in initGui() to survive plugin reloads
         self.first_start = None
         self.errors = []
-
+        self.errors_Kabel = []
+        self.errors_Mufa = []
+        self.errors_Szafka = []
+        self.errors_Studnia = []
+        self.errors_Wykop = []
+        self.errors_Linia = []
+        self.ERRORS_DICT = {}
 
     # noinspection PyMethodMayBeStatic
     def tr(self, message):
@@ -235,9 +237,7 @@ class VerifyAttributes2:
 
 
     def check_for_NULLS(self, slownik):
-        # Dictionary to store error features for each layer
-        self.error_features = {}
-        
+
         required_NULL_checks = {
             self.dlg.comboBoxZapas: ['length', 'location'],
             self.dlg.comboBoxKabel: ['spec_id', 'route lenght', 'owner_type', 'owner'],
@@ -251,8 +251,6 @@ class VerifyAttributes2:
 
         for layer_to_check in required_NULL_checks:
             layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
-            layer_name = layer.name()
-            self.error_features[layer_name] = {'features': [], 'errors': []}
             fieldnames = [field.name() for field in layer.fields()]
 
             for attribute_to_check in required_NULL_checks.get(layer_to_check):
@@ -260,22 +258,21 @@ class VerifyAttributes2:
                 if not attribute:
                     msg_dopasowanie = f"Brak dopasowania: {attribute_to_check}  |  {fieldnames}\n"
                     self.errors.append(msg_dopasowanie)
+
                 else:
                     for feature in layer.getFeatures():
+                        self.ERRORS_DICT.setdefault(f'{layer.name()}', {})
+                        self.ERRORS_DICT[layer.name()].setdefault(f'{feature[0]}', {})
+
                         if not feature[attribute]:
-                            msg_null = f"NULL in: |  {layer_name}  |  {attribute_to_check}  |  {feature[0]}\n"
+                            self.ERRORS_DICT[f'{layer.name()}'][f'{feature[0]}'][f'{fieldnames[attribute]}'] = 'NULL'
+                            msg_null = f"NULL in: |  {layer.name()}  |  {attribute_to_check}  |  {feature[0]}\n"
                             self.errors.append(msg_null)
-                            self.error_features[layer_name]['features'].append(feature)
-                            self.error_features[layer_name]['errors'].append(msg_null)
 
 
     def check_zapas_intersects_kabel(self):
         layer_zapas = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0]
         layer_kabel = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
-        layer_name = layer_zapas.name()
-
-        if layer_name not in self.error_features:
-            self.error_features[layer_name] = {'features': [], 'errors': []}
 
         geom_kable = [feature.geometry() for feature in layer_kabel.getFeatures()
                       if feature.geometry() and not feature.geometry().isEmpty()]
@@ -287,17 +284,16 @@ class VerifyAttributes2:
 
             if not geom:
                 msg_zapas_not_geom = f"Brak geometrii dla zapasu  {zapas["fid"]}\n"
+                self.ERRORS_DICT[f'{layer_zapas.name()}'][f'{zapas["fid"]}']['intersekcjaKabel'] = 'Brak geometrii zapasu'
                 self.errors.append(msg_zapas_not_geom)
-                self.error_features[layer_name]['features'].append(zapas)
-                self.error_features[layer_name]['errors'].append(msg_zapas_not_geom)
                 continue
             if not geom.intersects(geom_kable):
                 msg_doesnt_intersect = f"Zapas nie jest na kablu  |  {zapas["fid"]}\n"
+                self.ERRORS_DICT[f'{layer_zapas.name()}'][f'{zapas["fid"]}']['intersekcjaKabel'] = 'Zapas nie jest na kablu'
                 self.errors.append(msg_doesnt_intersect)
-                self.error_features[layer_name]['features'].append(zapas)
-                self.error_features[layer_name]['errors'].append(msg_doesnt_intersect)
             else:
                 print(f"Zapas na kablu  {zapas["fid"]}")
+                # self.ERRORS_DICT[f'{layer_zapas.name()}'][f'{zapas["fid"]}']['intersekcjaKabel'] = 'OK'
 
 
     def check_mufa(self):
@@ -313,7 +309,6 @@ class VerifyAttributes2:
 
         if len(specyfikacja) != len(nazwa):
             msg_unequal = "liczba atrybutów specyfikacja i nazwa jest nierówna\n"
-            # print(msg_unequal)
             self.errors = msg_unequal
             return
 
@@ -331,9 +326,10 @@ class VerifyAttributes2:
                 new_list.append(str(feature[list[0]]))
                 new_list.append(str(feature[list[1]]))
 
-                if (new_list[0] == 'NULL' and new_list[1] != 'NULL') or (new_list[0] != 'NULL' and new_list[1] == 'NULL'):
+                if (new_list[0] is 'NULL' and new_list[1] is not 'NULL') or (new_list[0] is not 'NULL' and new_list[1] is 'NULL'):
+                    msg = 'Pola Splitter[x]Specyfikacja i Splitter[x]Nazwa o tym samym numerze x muszą być oba uzupełnione lub oba puste'
+                    self.ERRORS_DICT[f'{layer.name()}'][f'{feature["fid"]}']['splitterNazwaSpecyfikacja'] = msg
                     msg_splitter = f"Błąd wartości specyfikacji i nazwy splittera  |  {new_list}  |  {feature["fid"]}\n"
-                    # print(msg_splitter)
                     self.errors.append(msg_splitter)
 
 
@@ -355,14 +351,10 @@ class VerifyAttributes2:
             owner = self.alias_index(slownik, 'owner', fieldnames)
 
             for feature in layer.getFeatures():
-                if feature[owner_type] == 'Własna - P4' and feature[owner] != 'P4':
-                    msg_p4 = f"Niezgodność typu własności i właściciela  {feature[owner_type]}  {feature[owner]}  {feature["fid"]}\n"
-                    # print(msg_p4)
-                    self.errors.append(msg_p4)
-                if feature[owner_type] == 'PŚO' and feature[owner] != 'PŚO':
-                    msg_pso = f"Niezgodność typu własności i właściciela  {feature[owner_type]}  {feature[owner]}  {feature["fid"]}\n"
-                    # print(msg_pso)
-                    self.errors.append(msg_pso)
+                if (feature[owner_type] == 'Własna - P4' and feature[owner] != 'P4') or (feature[owner_type] == 'PŚO' and feature[owner] != 'PŚO'):
+                    msg = f"Niezgodność typu własności ({feature[owner_type]}) i właściciela ({feature[owner]})."
+                    self.ERRORS_DICT[f'{layer.name()}'][f'{feature["fid"]}']['typWłasności'] = msg
+                    self.errors.append(msg)
 
 
     def check_budynek(self):
@@ -376,14 +368,14 @@ class VerifyAttributes2:
             elif QgsWkbTypes.geometryType(layer.wkbType()) == 1:
                 geom = feature.geometry().asPolyline()
                 if geom[0] != geom[len(geom) - 1]:
-                    msg_budynek_geom = f"Polilinia budynku nie zamyka się  |  {geom[0]}  |  {geom[len(geom) - 1]}\n"
-                    # print(msg_budynek_geom)
+                    msg_budynek_geom = f"Polilinia budynku nie zamyka się: Punkt początkowy {geom[0]}, Punkt końcowy: {geom[len(geom) - 1]}\n"
+                    self.ERRORS_DICT[f'{layer.name()}'][f'{feature["fid"]}']['geometriaBudynku'] = msg_budynek_geom
                     self.errors.append(msg_budynek_geom)
 
 
             else:
                 msg_budynek_unknown_geom = ("Nieprzewidziany typ geometrii.\n")
-                # print(msg_budynek_unknown_geom)
+                self.ERRORS_DICT[f'{layer.name()}'][f'{feature["fid"]}']['geometriaBudynku'] = msg_budynek_unknown_geom
                 self.errors.append(msg_budynek_unknown_geom)
 
 
