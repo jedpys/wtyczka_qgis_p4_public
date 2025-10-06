@@ -251,6 +251,8 @@ class VerifyAttributes2:
 
         for layer_to_check in required_NULL_checks:
             layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
+            layer_name = layer.name()
+            self.error_features[layer_name] = {'features': [], 'errors': []}
             fieldnames = [field.name() for field in layer.fields()]
 
             for attribute_to_check in required_NULL_checks.get(layer_to_check):
@@ -268,11 +270,15 @@ class VerifyAttributes2:
                             self.ERRORS_DICT[f'{layer.name()}'][f'{feature[0]}'][f'{fieldnames[attribute]}'] = 'NULL'
                             msg_null = f"NULL in: |  {layer.name()}  |  {attribute_to_check}  |  {feature[0]}\n"
                             self.errors.append(msg_null)
-
+                            self.error_features[layer_name]['features'].append(feature)
+                            self.error_features[layer_name]['errors'].append(msg_null)
 
     def check_zapas_intersects_kabel(self):
         layer_zapas = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0]
         layer_kabel = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
+
+        if layer_name not in self.error_features:
+            self.error_features[layer_name] = {'features': [], 'errors': []}
 
         geom_kable = [feature.geometry() for feature in layer_kabel.getFeatures()
                       if feature.geometry() and not feature.geometry().isEmpty()]
@@ -286,11 +292,15 @@ class VerifyAttributes2:
                 msg_zapas_not_geom = f"Brak geometrii dla zapasu  {zapas["fid"]}\n"
                 self.ERRORS_DICT[f'{layer_zapas.name()}'][f'{zapas["fid"]}']['intersekcjaKabel'] = 'Brak geometrii zapasu'
                 self.errors.append(msg_zapas_not_geom)
+                self.error_features[layer_name]['features'].append(zapas)
+                self.error_features[layer_name]['errors'].append(msg_zapas_not_geom)
                 continue
             if not geom.intersects(geom_kable):
                 msg_doesnt_intersect = f"Zapas nie jest na kablu  |  {zapas["fid"]}\n"
                 self.ERRORS_DICT[f'{layer_zapas.name()}'][f'{zapas["fid"]}']['intersekcjaKabel'] = 'Zapas nie jest na kablu'
                 self.errors.append(msg_doesnt_intersect)
+                self.error_features[layer_name]['features'].append(zapas)
+                self.error_features[layer_name]['errors'].append(msg_doesnt_intersect)
             else:
                 print(f"Zapas na kablu  {zapas["fid"]}")
                 # self.ERRORS_DICT[f'{layer_zapas.name()}'][f'{zapas["fid"]}']['intersekcjaKabel'] = 'OK'
