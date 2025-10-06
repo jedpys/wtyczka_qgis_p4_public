@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/plugins/verify_attributes2" >
+        <file>icon.png</file>
+    </qresource>
+</RCC>
