@@ -400,6 +400,88 @@ class VerifyAttributes2:
             for line in self.errors:
                 file.write(line)
 
+ 
+    def add_error_columns(self):
+        required_NULL_checks = {
+            self.dlg.comboBoxZapas,
+            self.dlg.comboBoxKabel,
+            self.dlg.comboBoxMufa,
+            self.dlg.comboBoxPunkt,
+            self.dlg.comboBoxSzafka,
+            self.dlg.comboBoxStudnia,
+            self.dlg.comboBoxWykop,
+            self.dlg.comboBoxLinia
+        }
+
+        required_typ_wlasnosci_checks = {
+            self.dlg.comboBoxKabel,
+            self.dlg.comboBoxMufa,
+            self.dlg.comboBoxSzafka,
+            self.dlg.comboBoxStudnia,
+            self.dlg.comboBoxWykop,
+            self.dlg.comboBoxLinia
+        }
+
+
+        for layer_box in required_NULL_checks:
+            lay = QgsProject.instance().mapLayersByName(layer_box.currentText())[0].name()
+            layer_name = f"Errors_{lay}"
+            print(layer_name)
+
+            if len(QgsProject.instance().mapLayersByName(layer_name)) == 0:
+                print("skipped")
+                continue
+
+            layer = QgsProject.instance().mapLayersByName(layer_name)[0]
+            provider = layer.dataProvider()
+            area_field = QgsField("Wartości NULL", QVariant.Int)
+            provider.addAttributes([area_field])
+            layer.updateFields()
+
+
+        lay = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0].name()
+        layer_name = f"Errors_{lay}"
+        if len(QgsProject.instance().mapLayersByName(layer_name)) != 0:
+            layer = QgsProject.instance().mapLayersByName(layer_name)[0]
+            provider = layer.dataProvider()
+            area_field = QgsField("intersekcjaKabel", QVariant.Int)
+            provider.addAttributes([area_field])
+            layer.updateFields()
+
+
+        lay = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0].name()
+        layer_name = f"Errors_{lay}"
+        if len(QgsProject.instance().mapLayersByName(layer_name)) != 0:
+            layer = QgsProject.instance().mapLayersByName(layer_name)[0]
+            provider = layer.dataProvider()
+            area_field = QgsField("splitterNazwaSpecyfikacja", QVariant.Int)
+            provider.addAttributes([area_field])
+            layer.updateFields()
+
+
+        for layer_box in required_typ_wlasnosci_checks:
+            lay = QgsProject.instance().mapLayersByName(layer_box.currentText())[0].name()
+            layer_name = f"Errors_{lay}"
+
+            if len(QgsProject.instance().mapLayersByName(layer_name)) == 0:
+                print("skipped")
+                continue
+
+            layer = QgsProject.instance().mapLayersByName(layer_name)[0]
+            provider = layer.dataProvider()
+            area_field = QgsField("typWłasności", QVariant.Int)
+            provider.addAttributes([area_field])
+            layer.updateFields()
+
+
+        lay = QgsProject.instance().mapLayersByName(self.dlg.comboBoxBudynek.currentText())[0].name()
+        layer_name = f"Errors_{lay}"
+        if len(QgsProject.instance().mapLayersByName(layer_name)) != 0:
+            layer = QgsProject.instance().mapLayersByName(layer_name)[0]
+            provider = layer.dataProvider()
+            area_field = QgsField("geometriaBudynku", QVariant.Int)
+            provider.addAttributes([area_field])
+            layer.updateFields()
 
     def run(self):
         """Run method that performs all the real work"""
