@@ -646,14 +646,31 @@ class VerifyAttributes2:
             self.dlg = VerifyAttributes2Dialog()
             self.dlg.pushButton.clicked.connect(self.select_output_file)
     
+        layer_patterns = {
+        self.dlg.comboBoxZapas: ['zapas'],
+        self.dlg.comboBoxKabel: ['kabel'],
+        self.dlg.comboBoxMufa: ['mufa'],
+        self.dlg.comboBoxPunkt: ['punkt'],
+        self.dlg.comboBoxSzafka: ['szafka'],
+        self.dlg.comboBoxStudnia: ['studnia'],
+        self.dlg.comboBoxWykop: ['wykop'],
+        self.dlg.comboBoxLinia: ['linia'],
+        self.dlg.comboBoxBudynek: ['budynek']
+        }
+
         layers = QgsProject.instance().layerTreeRoot().children()
-    
-        comboBoxes = (self.dlg.comboBoxZapas, self.dlg.comboBoxKabel, self.dlg.comboBoxMufa, self.dlg.comboBoxPunkt,
-                      self.dlg.comboBoxSzafka, self.dlg.comboBoxStudnia, self.dlg.comboBoxWykop, self.dlg.comboBoxLinia,
-                      self.dlg.comboBoxBudynek)
-        for box in comboBoxes:
-            box.addItems([layer.name() for layer in layers])
-            self.errors = []
+        layer_names = [layer.name() for layer in layers]
+
+        for box in layer_patterns:
+            box.clear()
+            box.addItems(layer_names)
+            
+            for pattern in layer_patterns[box]:
+                matching_layer = next((name for name in layer_names 
+                                    if pattern.lower() in name.lower()), None)
+                if matching_layer:
+                    box.setCurrentText(matching_layer)
+                    break
     
         self.dlg.show()
         result = self.dlg.exec_()
@@ -794,3 +811,4 @@ class VerifyAttributes2:
     
             print("koniec")
     
+
