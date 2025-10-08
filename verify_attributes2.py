@@ -391,9 +391,10 @@ class VerifyAttributes2:
             for feature in layer.getFeatures():
                 if (feature[owner_type] == 'Własna - P4' and feature[owner] != 'P4') or (
                         feature[owner_type] == 'PŚO' and feature[owner] != 'PŚO'):
-                     msg = f"Niezgodność typu własności ({feature[owner_type]}) i właściciela ({feature[owner]}).\n"
+                    msg = f"Niezgodność typu własności ({feature[owner_type]}) i właściciela ({feature[owner]}).\n"
                     self.ERRORS_DICT[f'{layer.name()}'][f'{feature["fid"]}']['typWłasności'] = msg
                     self.errors.append(msg)
+
 
     def check_budynek(self):
         layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxBudynek.currentText())[0]
@@ -415,6 +416,7 @@ class VerifyAttributes2:
                 msg_budynek_unknown_geom = ("Nieprzewidziany typ geometrii.\n")
                 self.ERRORS_DICT[f'{layer.name()}'][f'{feature["fid"]}']['geometriaBudynku'] = msg_budynek_unknown_geom
                 self.errors.append(msg_budynek_unknown_geom)
+
 
     def check_kabel_endpoints(self):
         layer_mufa = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
@@ -449,11 +451,13 @@ class VerifyAttributes2:
                 else:
                     continue
 
+
     def write_results(self):
         filename = self.dlg.lineEdit.text()
         with open(filename, 'w') as file:
             for line in self.errors:
                 file.write(line)
+
 
     def add_attribute_field(self, lay, attribute_string):
         # original_layer_name = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0].name()
@@ -465,6 +469,7 @@ class VerifyAttributes2:
             area_field = QgsField(attribute_string, QVariant.String)
             provider.addAttributes([area_field])
             layer.updateFields()
+
 
     def add_error_columns(self):
         for layer_box in self.required_NULL_checks:
@@ -502,6 +507,7 @@ class VerifyAttributes2:
         layer_mufa = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
         self.add_attribute_field(layer_mufa, "lokalizacjaMufy")
 
+
     def error_key_handler(self, layer_key, fid_key, error_key):
         layer_name = f"Errors_{layer_key}"
         layer = QgsProject.instance().mapLayersByName(layer_name)[0]
@@ -512,6 +518,7 @@ class VerifyAttributes2:
                 layer.changeAttributeValue(feat.id(), field_idx,
                                            self.ERRORS_DICT[layer_key][fid_key][error_key])
                 layer.commitChanges()
+
 
     def populate_error_columns(self):
         layer_keys = self.ERRORS_DICT.keys()
@@ -536,6 +543,7 @@ class VerifyAttributes2:
                                     layer.changeAttributeValue(feat.id(), field_idx, fid_NULL)
                                     layer.commitChanges()
 
+
     def run(self):
         """Run method that performs all the real work"""
         from qgis.core import QgsSingleSymbolRenderer, QgsSymbol, \
@@ -549,11 +557,11 @@ class VerifyAttributes2:
             self.first_start = False
             self.dlg = VerifyAttributes2Dialog()
             self.dlg.pushButton.clicked.connect(self.select_output_file)
-         
+
         for layer in QgsProject.instance().mapLayers().values():
-             if 'errors' in layer.name().lower():
-                 QgsProject.instance().removeMapLayer(layer.id())
-                     
+            if 'errors' in layer.name().lower():
+                QgsProject.instance().removeMapLayer(layer.id())
+
         layer_patterns = {
             self.dlg.comboBoxZapas: ['zapas'],
             self.dlg.comboBoxKabel: ['kabel'],
@@ -568,7 +576,7 @@ class VerifyAttributes2:
 
         for comboBox in layer_patterns:
             comboBox.setDisabled(True)
-         
+
         self.required_NULL_checks = {
             self.dlg.comboBoxZapas: ['length', 'location'],
             self.dlg.comboBoxKabel: ['spec_id', 'route lenght', 'owner_type', 'owner'],
