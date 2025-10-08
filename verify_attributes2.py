@@ -347,14 +347,14 @@ class VerifyAttributes2:
             if 'slup' in layer.name().lower():
                 slup_layer = layer
                 break
-        
+
         studnia_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxStudnia.currentText())[0]
         szafka_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSzafka.currentText())[0]
-        
+
         if not slup_layer:
             self.errors.append("Nie znaleziono warstwy słupów\n")
             return
-        
+
         valid_locations = set()
         for feature in slup_layer.getFeatures():
             if feature['id']:
@@ -365,10 +365,10 @@ class VerifyAttributes2:
         for feature in szafka_layer.getFeatures():
             if feature['id']:
                 valid_locations.add(str(feature['id']))
-        
+
         fieldnames = [field.name().casefold() for field in mufa_layer.fields()]
         location_idx = self.alias_index(slownik, 'location', fieldnames)
-        
+
         for feature in mufa_layer.getFeatures():
             location = str(feature[location_idx]) if feature[location_idx] else ''
             if location and location not in valid_locations:
@@ -465,6 +465,17 @@ class VerifyAttributes2:
             for line in self.errors:
                 file.write(line)
 
+    def add_attribute_field(self, lay, attribute_string):
+        # original_layer_name = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0].name()
+        original_layer_name = lay.name()
+        layer_name = f"Errors_{original_layer_name}"
+        if len(QgsProject.instance().mapLayersByName(layer_name)) != 0:
+            layer = QgsProject.instance().mapLayersByName(layer_name)[0]
+            provider = layer.dataProvider()
+            area_field = QgsField(attribute_string, QVariant.String)
+            provider.addAttributes([area_field])
+            layer.updateFields()
+
     def add_error_columns(self):
         required_NULL_checks = {
             self.dlg.comboBoxZapas,
@@ -494,28 +505,13 @@ class VerifyAttributes2:
                 continue
 
             layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-            provider = layer.dataProvider()
-            area_field = QgsField("Wartości NULL", QVariant.String)
-            provider.addAttributes([area_field])
-            layer.updateFields()
+            self.add_attribute_field(layer, "Wartości NULL")
 
-        lay = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0].name()
-        layer_name = f"Errors_{lay}"
-        if len(QgsProject.instance().mapLayersByName(layer_name)) != 0:
-            layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-            provider = layer.dataProvider()
-            area_field = QgsField("intersekcjaKabel", QVariant.String)
-            provider.addAttributes([area_field])
-            layer.updateFields()
+        layer_zapas = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0]
+        self.add_attribute_field(layer_zapas, "intersekcjaKabel")
 
-        lay = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0].name()
-        layer_name = f"Errors_{lay}"
-        if len(QgsProject.instance().mapLayersByName(layer_name)) != 0:
-            layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-            provider = layer.dataProvider()
-            area_field = QgsField("splitterNazwaSpecyfikacja", QVariant.String)
-            provider.addAttributes([area_field])
-            layer.updateFields()
+        layer_mufa = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
+        self.add_attribute_field(layer_mufa, "splitterNazwaSpecyfikacja")
 
         for layer_box in required_typ_wlasnosci_checks:
             lay = QgsProject.instance().mapLayersByName(layer_box.currentText())[0].name()
@@ -525,37 +521,18 @@ class VerifyAttributes2:
                 continue
 
             layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-            provider = layer.dataProvider()
-            area_field = QgsField("typWłasności", QVariant.String)
-            provider.addAttributes([area_field])
-            layer.updateFields()
+            self.add_attribute_field(layer, "typWłasności")
 
-        lay = QgsProject.instance().mapLayersByName(self.dlg.comboBoxBudynek.currentText())[0].name()
-        layer_name = f"Errors_{lay}"
-        if len(QgsProject.instance().mapLayersByName(layer_name)) != 0:
-            layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-            provider = layer.dataProvider()
-            area_field = QgsField("geometriaBudynku", QVariant.String)
-            provider.addAttributes([area_field])
-            layer.updateFields()
 
-        lay = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0].name()
-        layer_name = f"Errors_{lay}"
-        if len(QgsProject.instance().mapLayersByName(layer_name)) != 0:
-            layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-            provider = layer.dataProvider()
-            area_field = QgsField("końcówkiKabla", QVariant.String)
-            provider.addAttributes([area_field])
-            layer.updateFields()
+        layer_budynek = QgsProject.instance().mapLayersByName(self.dlg.comboBoxBudynek.currentText())[0]
+        self.add_attribute_field(layer_budynek, "geometriaBudynku")
 
-        lay = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0].name()
-        layer_name = f"Errors_{lay}"
-        if len(QgsProject.instance().mapLayersByName(layer_name)) != 0:
-            layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-            provider = layer.dataProvider()
-            area_field = QgsField("lokalizacjaMufy", QVariant.String)
-            provider.addAttributes([area_field])
-            layer.updateFields()
+        layer_kabel = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
+        self.add_attribute_field(layer_kabel, "końcówkiKabla")
+
+        layer_mufa = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
+        self.add_attribute_field(layer_mufa, "lokalizacjaMufy")
+
 
     def error_key_handler(self, layer_key, fid_key, error_key):
         layer_name = f"Errors_{layer_key}"
@@ -568,7 +545,6 @@ class VerifyAttributes2:
                                            self.ERRORS_DICT[layer_key][fid_key][error_key])
                 layer.commitChanges()
 
-
     def populate_error_columns(self):
         layer_keys = self.ERRORS_DICT.keys()
         for layer_key in layer_keys:
@@ -577,7 +553,8 @@ class VerifyAttributes2:
                 error_keys = self.ERRORS_DICT[layer_key][fid_key].keys()
                 fid_NULL = ""
                 for error_key in error_keys:
-                    if error_key in ["intersekcjaKabel", "splitterNazwaSpecyfikacja", "typWłasności", "geometriaBudynku", "końcówkiKabla", "lokalizacjaMufy"]:
+                    if error_key in ["intersekcjaKabel", "splitterNazwaSpecyfikacja", "typWłasności",
+                                     "geometriaBudynku", "końcówkiKabla", "lokalizacjaMufy"]:
                         self.error_key_handler(layer_key, fid_key, error_key)
 
                     else:
@@ -592,7 +569,6 @@ class VerifyAttributes2:
                                     layer.startEditing()
                                     layer.changeAttributeValue(feat.id(), field_idx, fid_NULL)
                                     layer.commitChanges()
-
 
     def run(self):
         """Run method that performs all the real work"""
