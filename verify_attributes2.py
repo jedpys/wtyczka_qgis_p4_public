@@ -549,7 +549,11 @@ class VerifyAttributes2:
             self.first_start = False
             self.dlg = VerifyAttributes2Dialog()
             self.dlg.pushButton.clicked.connect(self.select_output_file)
-
+         
+        for layer in QgsProject.instance().mapLayers().values():
+             if 'errors' in layer.name().lower():
+                 QgsProject.instance().removeMapLayer(layer.id())
+                     
         layer_patterns = {
             self.dlg.comboBoxZapas: ['zapas'],
             self.dlg.comboBoxKabel: ['kabel'],
