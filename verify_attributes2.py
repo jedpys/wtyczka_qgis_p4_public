@@ -84,6 +84,7 @@ class VerifyAttributes2:
         self.ERRORS_DICT = {}
         self.required_NULL_checks = {}
         self.required_typ_wlasnosci_checks = {}
+
     # noinspection PyMethodMayBeStatic
     def tr(self, message):
         """Get the translation for a string using Qt translation API.
@@ -559,18 +560,18 @@ class VerifyAttributes2:
             self.dlg.comboBoxLinia: ['linia'],
             self.dlg.comboBoxBudynek: ['budynek']
         }
-        
+
         self.required_NULL_checks = {
-            self.dlg.comboBoxZapas,
-            self.dlg.comboBoxKabel,
-            self.dlg.comboBoxMufa,
-            self.dlg.comboBoxPunkt,
-            self.dlg.comboBoxSzafka,
-            self.dlg.comboBoxStudnia,
-            self.dlg.comboBoxWykop,
-            self.dlg.comboBoxLinia
+            self.dlg.comboBoxZapas: ['length', 'location'],
+            self.dlg.comboBoxKabel: ['spec_id', 'route lenght', 'owner_type', 'owner'],
+            self.dlg.comboBoxMufa: ['location', 'spec_id', 'owner_type', 'owner'],
+            self.dlg.comboBoxPunkt: ['spec_id'],
+            self.dlg.comboBoxSzafka: ['spec_id', 'name', 'owner_type', 'owner', 'street_type', 'street_name', 'number'],
+            self.dlg.comboBoxStudnia: ['spec_id', 'owner_type', 'owner', 'street_type', 'street_name', 'number'],
+            self.dlg.comboBoxWykop: ['measured_length', 'owner_type', 'owner', 'type'],
+            self.dlg.comboBoxLinia: ['measured_length', 'owner_type', 'owner']
         }
-        
+
         self.required_typ_wlasnosci_checks = {
             self.dlg.comboBoxKabel,
             self.dlg.comboBoxMufa,
