@@ -391,7 +391,7 @@ class VerifyAttributes2:
             for feature in layer.getFeatures():
                 if (feature[owner_type] == 'Własna - P4' and feature[owner] != 'P4') or (
                         feature[owner_type] == 'PŚO' and feature[owner] != 'PŚO'):
-                    msg = f"Niezgodność typu własności ({feature[owner_type]}) i właściciela ({feature[owner]})."
+                     msg = f"Niezgodność typu własności ({feature[owner_type]}) i właściciela ({feature[owner]}).\n"
                     self.ERRORS_DICT[f'{layer.name()}'][f'{feature["fid"]}']['typWłasności'] = msg
                     self.errors.append(msg)
 
@@ -444,6 +444,7 @@ class VerifyAttributes2:
                 if start not in correct_endpoints or end not in correct_endpoints:
                     msg_endpoints = f"Brak mufy/szafki na końcówce kabla."
                     self.ERRORS_DICT[f'{layer_name}'][f'{kabel["fid"]}']['końcówkiKabla'] = msg_endpoints
+                    self.errors.append(msg_endpoints + f" | fid: {kabel["fid"]}\n")
 
                 else:
                     continue
