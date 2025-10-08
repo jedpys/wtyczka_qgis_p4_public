@@ -341,46 +341,46 @@ class VerifyAttributes2:
                     msg_splitter = f"Błąd wartości specyfikacji i nazwy splittera  |  {new_list}  |  {feature["fid"]}\n"
                     self.errors.append(msg_splitter)
 
-        # mufa_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
-        # slup_layer = None
-        # for layer in QgsProject.instance().mapLayers().values():
-        #     if 'slup' in layer.name().lower():
-        #         slup_layer = layer
-        #         break
-        #
-        # studnia_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxStudnia.currentText())[0]
-        # szafka_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSzafka.currentText())[0]
-        #
-        # if not slup_layer:
-        #     self.errors.append("Nie znaleziono warstwy słupów\n")
-        #     return
-        #
-        # valid_locations = set()
-        # for feature in slup_layer.getFeatures():
-        #     if feature['id']:
-        #         valid_locations.add(str(feature['id']))
-        # for feature in studnia_layer.getFeatures():
-        #     if feature['id']:
-        #         valid_locations.add(str(feature['id']))
-        # for feature in szafka_layer.getFeatures():
-        #     if feature['id']:
-        #         valid_locations.add(str(feature['id']))
-        #
-        # fieldnames = [field.name().casefold() for field in mufa_layer.fields()]
-        # location_idx = self.alias_index(slownik, 'location', fieldnames)
-        #
-        # for feature in mufa_layer.getFeatures():
-        #     location = str(feature[location_idx]) if feature[location_idx] else ''
-        #     if location and location not in valid_locations:
-        #         msg = f"Lokalizacja mufy ({location}) nie odpowiada żadnemu ID słupa/studni/szafki"
-        #         self.ERRORS_DICT[f'{mufa_layer.name()}'][f'{feature["fid"]}']['lokalizacja'] = msg
-        #         msg_location = f"Błąd lokalizacji mufy  | fid: {feature['fid']}  |  {location}\n"
-        #         layer_name = mufa_layer.name()
-        #         if layer_name not in self.error_features:
-        #             self.error_features[layer_name] = {'features': [], 'errors': []}
-        #         self.error_features[layer_name]['features'].append(feature)
-        #         self.error_features[layer_name]['errors'].append(msg_location)
-        #         self.errors.append(msg_location)
+        mufa_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
+        slup_layer = None
+        for layer in QgsProject.instance().mapLayers().values():
+            if 'slup' in layer.name().lower():
+                slup_layer = layer
+                break
+        
+        studnia_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxStudnia.currentText())[0]
+        szafka_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSzafka.currentText())[0]
+        
+        if not slup_layer:
+            self.errors.append("Nie znaleziono warstwy słupów\n")
+            return
+        
+        valid_locations = set()
+        for feature in slup_layer.getFeatures():
+            if feature['id']:
+                valid_locations.add(str(feature['id']))
+        for feature in studnia_layer.getFeatures():
+            if feature['id']:
+                valid_locations.add(str(feature['id']))
+        for feature in szafka_layer.getFeatures():
+            if feature['id']:
+                valid_locations.add(str(feature['id']))
+        
+        fieldnames = [field.name().casefold() for field in mufa_layer.fields()]
+        location_idx = self.alias_index(slownik, 'location', fieldnames)
+        
+        for feature in mufa_layer.getFeatures():
+            location = str(feature[location_idx]) if feature[location_idx] else ''
+            if location and location not in valid_locations:
+                msg = f"Lokalizacja mufy ({location}) nie odpowiada żadnemu ID słupa/studni/szafki"
+                self.ERRORS_DICT[f'{mufa_layer.name()}'][f'{feature["fid"]}']['lokalizacjaMufy'] = msg
+                msg_location = f"Błąd lokalizacji mufy  | fid: {feature['fid']}  |  {location}\n"
+                layer_name = mufa_layer.name()
+                if layer_name not in self.error_features:
+                    self.error_features[layer_name] = {'features': [], 'errors': []}
+                self.error_features[layer_name]['features'].append(feature)
+                self.error_features[layer_name]['errors'].append(msg_location)
+                self.errors.append(msg_location)
 
     def check_typ_wlasnosci(self):
         required_typ_wlasnosci_checks = {
@@ -548,6 +548,14 @@ class VerifyAttributes2:
             provider.addAttributes([area_field])
             layer.updateFields()
 
+        lay = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0].name()
+        layer_name = f"Errors_{lay}"
+        if len(QgsProject.instance().mapLayersByName(layer_name)) != 0:
+            layer = QgsProject.instance().mapLayersByName(layer_name)[0]
+            provider = layer.dataProvider()
+            area_field = QgsField("lokalizacjaMufy", QVariant.String)
+            provider.addAttributes([area_field])
+            layer.updateFields()
 
     def error_key_handler(self, layer_key, fid_key, error_key):
         layer_name = f"Errors_{layer_key}"
@@ -569,14 +577,14 @@ class VerifyAttributes2:
                 error_keys = self.ERRORS_DICT[layer_key][fid_key].keys()
                 fid_NULL = ""
                 for error_key in error_keys:
-                    if error_key in ["intersekcjaKabel", "splitterNazwaSpecyfikacja", "typWłasności", "geometriaBudynku", "końcówkiKabla"]:
+                    if error_key in ["intersekcjaKabel", "splitterNazwaSpecyfikacja", "typWłasności", "geometriaBudynku", "końcówkiKabla", "lokalizacjaMufy"]:
                         self.error_key_handler(layer_key, fid_key, error_key)
 
                     else:
                         layer_name = f"Errors_{layer_key}"
                         layer = QgsProject.instance().mapLayersByName(layer_name)[0]
                         if error_key not in ["intersekcjaKabel", "splitterNazwaSpecyfikacja", "typWłasności",
-                                             "geometriaBudynku", "końcówkiKabla"]:
+                                             "geometriaBudynku", "końcówkiKabla", "lokalizacjaMufy"]:
                             fid_NULL += f"{error_key} | "
                             field_idx = layer.fields().indexOf("Wartości NULL")
                             for feat in layer.getFeatures():
