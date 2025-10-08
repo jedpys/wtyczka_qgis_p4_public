@@ -347,14 +347,14 @@ class VerifyAttributes2:
             if 'slup' in layer.name().lower():
                 slup_layer = layer
                 break
-
+        
         studnia_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxStudnia.currentText())[0]
         szafka_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSzafka.currentText())[0]
-
+        
         if not slup_layer:
             self.errors.append("Nie znaleziono warstwy słupów\n")
             return
-
+        
         valid_locations = set()
         for feature in slup_layer.getFeatures():
             if feature['id']:
@@ -365,22 +365,46 @@ class VerifyAttributes2:
         for feature in szafka_layer.getFeatures():
             if feature['id']:
                 valid_locations.add(str(feature['id']))
-
+        
         fieldnames = [field.name().casefold() for field in mufa_layer.fields()]
         location_idx = self.alias_index(slownik, 'location', fieldnames)
-
+        
         for feature in mufa_layer.getFeatures():
             location = str(feature[location_idx]) if feature[location_idx] else ''
-            if location and location not in valid_locations:
-                msg = f"Lokalizacja mufy ({location}) nie odpowiada żadnemu ID słupa/studni/szafki"
-                self.ERRORS_DICT[f'{mufa_layer.name()}'][f'{feature["fid"]}']['lokalizacjaMufy'] = msg
-                msg_location = f"Błąd lokalizacji mufy  | fid: {feature['fid']}  |  {location}\n"
-                layer_name = mufa_layer.name()
-                if layer_name not in self.error_features:
-                    self.error_features[layer_name] = {'features': [], 'errors': []}
-                self.error_features[layer_name]['features'].append(feature)
-                self.error_features[layer_name]['errors'].append(msg_location)
-                self.errors.append(msg_location)
+            if location:
+                if location not in valid_locations:
+                    msg = f"Lokalizacja mufy ({location}) nie odpowiada żadnemu ID słupa/studni/szafki"
+                    self.ERRORS_DICT[f'{mufa_layer.name()}'][f'{feature["fid"]}']['lokalizacjaMufy'] = msg
+                    msg_location = f"Błąd lokalizacji mufy  | fid: {feature['fid']}  |  {location}\n"
+                    layer_name = mufa_layer.name()
+                    if layer_name not in self.error_features:
+                        self.error_features[layer_name] = {'features': [], 'errors': []}
+                    self.error_features[layer_name]['features'].append(feature)
+                    self.error_features[layer_name]['errors'].append(msg_location)
+                    self.errors.append(msg_location)
+                else:
+                    mufa_geom = feature.geometry()
+                    found_within_buffer = False
+                    
+                    for check_layer in [slup_layer, studnia_layer, szafka_layer]:
+                        for obj in check_layer.getFeatures():
+                            if str(obj['id']) == location:
+                                distance = mufa_geom.distance(obj.geometry())/100
+                                print(mufa_geom, obj.geometry(), distance)
+                                if distance > 15:
+                                    msg = f"Mufa ({feature['fid']}) jest dalej niż 15m od obiektu ({location}): {distance:.3f}m"
+                                    self.ERRORS_DICT[f'{mufa_layer.name()}'][f'{feature["fid"]}']['lokalizacjaMufy'] = msg
+                                    msg_location = f"Błąd odległości mufy  | fid: {feature['fid']}  |  {location}\n"
+                                    layer_name = mufa_layer.name()
+                                    if layer_name not in self.error_features:
+                                        self.error_features[layer_name] = {'features': [], 'errors': []}
+                                    self.error_features[layer_name]['features'].append(feature)
+                                    self.error_features[layer_name]['errors'].append(msg_location)
+                                    self.errors.append(msg_location)
+                                found_within_buffer = True
+                                break
+                        if found_within_buffer:
+                            break
 
     def check_typ_wlasnosci(self):
         required_typ_wlasnosci_checks = {
@@ -752,3 +776,4 @@ class VerifyAttributes2:
             self.add_error_columns()
             self.populate_error_columns()
             print("koniec")
+
