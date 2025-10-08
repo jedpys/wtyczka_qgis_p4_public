@@ -270,7 +270,7 @@ class VerifyAttributes2:
 
                         if not feature[attribute]:
                             self.ERRORS_DICT[f'{layer.name()}'][f'{feature[0]}'][f'{fieldnames[attribute]}'] = 'NULL'
-                            msg_null = f"NULL in: |  {layer.name()}  |  {attribute_to_check}  |  {feature[0]}\n"
+                            msg_null = f"NULL in: |  {layer.name()}  |  {attribute_to_check}  | fid: {feature[0]}\n"
                             self.errors.append(msg_null)
                             self.error_features[layer_name]['features'].append(feature)
                             self.error_features[layer_name]['errors'].append(msg_null)
@@ -299,7 +299,7 @@ class VerifyAttributes2:
                 self.error_features[layer_name]['errors'].append(msg_zapas_not_geom)
                 continue
             if not geom.intersects(geom_kable):
-                msg_doesnt_intersect = f"Zapas nie jest na kablu  |  {zapas["fid"]}\n"
+                msg_doesnt_intersect = f"Zapas nie jest na kablu  | fid: {zapas["fid"]}\n"
                 self.ERRORS_DICT[f'{layer_zapas.name()}'][f'{zapas["fid"]}']['intersekcjaKabel'] = 'Zapas nie jest na kablu'
                 self.errors.append(msg_doesnt_intersect)
                 self.error_features[layer_name]['features'].append(zapas)
@@ -344,6 +344,48 @@ class VerifyAttributes2:
                     self.ERRORS_DICT[f'{layer.name()}'][f'{feature["fid"]}']['splitterNazwaSpecyfikacja'] = msg
                     msg_splitter = f"Błąd wartości specyfikacji i nazwy splittera  |  {new_list}  |  {feature["fid"]}\n"
                     self.errors.append(msg_splitter)
+        
+        mufa_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
+        slup_layer = None
+        for layer in QgsProject.instance().mapLayers().values():
+            if 'slup' in layer.name().lower():
+                slup_layer = layer
+                break
+                
+        studnia_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxStudnia.currentText())[0]
+        szafka_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSzafka.currentText())[0]
+        
+        if not slup_layer:
+            self.errors.append("Nie znaleziono warstwy słupów\n")
+            return
+            
+        valid_locations = set()
+        for feature in slup_layer.getFeatures():
+            if feature['id']:
+                valid_locations.add(str(feature['id']))
+        for feature in studnia_layer.getFeatures():
+            if feature['id']:
+                valid_locations.add(str(feature['id']))
+        for feature in szafka_layer.getFeatures():
+            if feature['id']:
+                valid_locations.add(str(feature['id']))
+
+        fieldnames = [field.name().casefold() for field in mufa_layer.fields()]
+        location_idx = self.alias_index(slownik, 'location', fieldnames)
+        
+        for feature in mufa_layer.getFeatures():
+            location = str(feature[location_idx]) if feature[location_idx] else ''
+            if location and location not in valid_locations:
+                msg = f"Lokalizacja mufy ({location}) nie odpowiada żadnemu ID słupa/studni/szafki"
+                self.ERRORS_DICT[f'{mufa_layer.name()}'][f'{feature["fid"]}']['lokalizacja'] = msg
+                msg_location = f"Błąd lokalizacji mufy  | fid: {feature['fid']}  |  {location}\n"
+                layer_name = mufa_layer.name()
+                if layer_name not in self.error_features:
+                    self.error_features[layer_name] = {'features': [], 'errors': []}
+                self.error_features[layer_name]['features'].append(feature)
+                self.error_features[layer_name]['errors'].append(msg_location)
+                self.errors.append(msg_location)
+
 
 
     def check_typ_wlasnosci(self):
@@ -483,7 +525,7 @@ class VerifyAttributes2:
 
     def run(self):
         """Run method that performs all the real work"""
-        from qgis.core import QgsSingleSymbolRenderer, QgsSymbol, QgsFilledMarkerSymbolLayer, \
+        from qgis.core import QgsSingleSymbolRenderer, QgsSymbol, \
                     QgsSimpleLineSymbolLayer, QgsSimpleFillSymbolLayer, QgsPalLayerSettings, \
                     QgsTextFormat, QgsVectorLayerSimpleLabeling, QgsVectorLayer, QgsField, QgsFeature, \
                     QgsLabeling
