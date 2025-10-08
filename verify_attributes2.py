@@ -37,24 +37,7 @@ from .resources import *
 # Import the code for the dialog
 from .verify_attributes2_dialog import VerifyAttributes2Dialog
 import os.path
-
-slownik = {
-    'length': ['lenght', 'LENGTH', 'długość', 'DŁUGOŚĆ' 'dlugosc', 'DLUGOSC'],
-    'location': ['location', 'LOCATION', 'lokalizacja', 'LOKALIZACJA', 'Lokalizacja'],
-    'spec_id': ['spec_id', 'specyfikacja', 'SPEC_ID', 'SPECYFIKACJA', 'Specyfikacja'],
-    'route lenght': ['route lenght', 'zmierzona długość instalacyjna', 'ROUTE LENGHT', 'ZMIERZONA DŁUGOŚĆ INSTALACYJNA',
-                     'zmierzona dlugosc instalacyjna', 'ZMIERZONA DLUGOSC INSTALACYJNA'],
-    'owner_type': ['owner_type', 'typ własności', 'OWNER_TYPE', 'TYP WŁASNOŚCI', 'typ wlasnosci', 'TYP WLASNOSCI',
-                   'Typ własności', 'typ_własności'],
-    'owner': ['owner', 'właściciel', 'OWNER', 'WŁAŚCICIEL', 'wlasciciel', 'WLASCICIEL', 'Właściciel'],
-    'name': ['name', 'nazwa', 'NAME', 'NAZWA'],
-    'street_type': ['street_type', 'typ ulicy', 'STREET_TYPE', 'TYP ULICY'],
-    'street_name': ['street_name', 'nazwa ulicy', 'STREET_NAME', 'NAZWA ULICY'],
-    'number': ['number', 'numer', 'NUMBER', 'NUMER', 'street_number'],
-    'measured_length': ['measured_length', 'zmierzona długość', 'MEASURED_LENGTH', 'ZMIERZONA DŁUGOŚĆ',
-                        'zmierzona dlugosc', 'ZMIERZONA DLUGOSC'],
-    'type': ['type', 'typ wykopu', 'TYPE', 'TYP WYKOPU']
-}
+from .dictionaries import slownik, not_NULL_errors
 
 
 class VerifyAttributes2:
@@ -233,7 +216,6 @@ class VerifyAttributes2:
                 pass
 
     def check_for_NULLS(self, slownik):
-
         required_NULL_checks = {
             self.dlg.comboBoxZapas: ['length', 'location'],
             self.dlg.comboBoxKabel: ['spec_id', 'route lenght', 'owner_type', 'owner'],
@@ -347,14 +329,14 @@ class VerifyAttributes2:
             if 'slup' in layer.name().lower():
                 slup_layer = layer
                 break
-        
+
         studnia_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxStudnia.currentText())[0]
         szafka_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSzafka.currentText())[0]
-        
+
         if not slup_layer:
             self.errors.append("Nie znaleziono warstwy słupów\n")
             return
-        
+
         valid_locations = set()
         for feature in slup_layer.getFeatures():
             if feature['id']:
@@ -365,10 +347,10 @@ class VerifyAttributes2:
         for feature in szafka_layer.getFeatures():
             if feature['id']:
                 valid_locations.add(str(feature['id']))
-        
+
         fieldnames = [field.name().casefold() for field in mufa_layer.fields()]
         location_idx = self.alias_index(slownik, 'location', fieldnames)
-        
+
         for feature in mufa_layer.getFeatures():
             location = str(feature[location_idx]) if feature[location_idx] else ''
             if location:
@@ -385,15 +367,16 @@ class VerifyAttributes2:
                 else:
                     mufa_geom = feature.geometry()
                     found_within_buffer = False
-                    
+
                     for check_layer in [slup_layer, studnia_layer, szafka_layer]:
                         for obj in check_layer.getFeatures():
                             if str(obj['id']) == location:
-                                distance = mufa_geom.distance(obj.geometry())/100
+                                distance = mufa_geom.distance(obj.geometry()) / 100
                                 print(mufa_geom, obj.geometry(), distance)
                                 if distance > 15:
                                     msg = f"Mufa ({feature['fid']}) jest dalej niż 15m od obiektu ({location}): {distance:.3f}m"
-                                    self.ERRORS_DICT[f'{mufa_layer.name()}'][f'{feature["fid"]}']['lokalizacjaMufy'] = msg
+                                    self.ERRORS_DICT[f'{mufa_layer.name()}'][f'{feature["fid"]}'][
+                                        'lokalizacjaMufy'] = msg
                                     msg_location = f"Błąd odległości mufy  | fid: {feature['fid']}  |  {location}\n"
                                     layer_name = mufa_layer.name()
                                     if layer_name not in self.error_features:
@@ -547,7 +530,6 @@ class VerifyAttributes2:
             layer = QgsProject.instance().mapLayersByName(layer_name)[0]
             self.add_attribute_field(layer, "typWłasności")
 
-
         layer_budynek = QgsProject.instance().mapLayersByName(self.dlg.comboBoxBudynek.currentText())[0]
         self.add_attribute_field(layer_budynek, "geometriaBudynku")
 
@@ -556,7 +538,6 @@ class VerifyAttributes2:
 
         layer_mufa = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
         self.add_attribute_field(layer_mufa, "lokalizacjaMufy")
-
 
     def error_key_handler(self, layer_key, fid_key, error_key):
         layer_name = f"Errors_{layer_key}"
@@ -577,15 +558,13 @@ class VerifyAttributes2:
                 error_keys = self.ERRORS_DICT[layer_key][fid_key].keys()
                 fid_NULL = ""
                 for error_key in error_keys:
-                    if error_key in ["intersekcjaKabel", "splitterNazwaSpecyfikacja", "typWłasności",
-                                     "geometriaBudynku", "końcówkiKabla", "lokalizacjaMufy"]:
+                    if error_key in not_NULL_errors:
                         self.error_key_handler(layer_key, fid_key, error_key)
 
                     else:
                         layer_name = f"Errors_{layer_key}"
                         layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-                        if error_key not in ["intersekcjaKabel", "splitterNazwaSpecyfikacja", "typWłasności",
-                                             "geometriaBudynku", "końcówkiKabla", "lokalizacjaMufy"]:
+                        if error_key not in not_NULL_errors:
                             fid_NULL += f"{error_key} | "
                             field_idx = layer.fields().indexOf("Wartości NULL")
                             for feat in layer.getFeatures():
@@ -776,4 +755,3 @@ class VerifyAttributes2:
             self.add_error_columns()
             self.populate_error_columns()
             print("koniec")
-
