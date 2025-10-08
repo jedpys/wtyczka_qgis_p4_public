@@ -21,7 +21,7 @@
  *                                                                         *
  ***************************************************************************/
 """
-from qgis.PyQt.QtCore import QSettings, QTranslator, QCoreApplication, QFile, QIODevice
+from qgis.PyQt.QtCore import QSettings, QTranslator, QCoreApplication, QFile, QIODevice, QVariant
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction, QFileDialog, QApplication
 from qgis.core import (QgsProject, Qgis, QgsSpatialIndex, QgsGeometry, QgsWkbTypes,
@@ -341,46 +341,46 @@ class VerifyAttributes2:
                     msg_splitter = f"Błąd wartości specyfikacji i nazwy splittera  |  {new_list}  |  {feature["fid"]}\n"
                     self.errors.append(msg_splitter)
 
-        mufa_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
-        slup_layer = None
-        for layer in QgsProject.instance().mapLayers().values():
-            if 'slup' in layer.name().lower():
-                slup_layer = layer
-                break
-
-        studnia_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxStudnia.currentText())[0]
-        szafka_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSzafka.currentText())[0]
-
-        if not slup_layer:
-            self.errors.append("Nie znaleziono warstwy słupów\n")
-            return
-
-        valid_locations = set()
-        for feature in slup_layer.getFeatures():
-            if feature['id']:
-                valid_locations.add(str(feature['id']))
-        for feature in studnia_layer.getFeatures():
-            if feature['id']:
-                valid_locations.add(str(feature['id']))
-        for feature in szafka_layer.getFeatures():
-            if feature['id']:
-                valid_locations.add(str(feature['id']))
-
-        fieldnames = [field.name().casefold() for field in mufa_layer.fields()]
-        location_idx = self.alias_index(slownik, 'location', fieldnames)
-
-        for feature in mufa_layer.getFeatures():
-            location = str(feature[location_idx]) if feature[location_idx] else ''
-            if location and location not in valid_locations:
-                msg = f"Lokalizacja mufy ({location}) nie odpowiada żadnemu ID słupa/studni/szafki"
-                self.ERRORS_DICT[f'{mufa_layer.name()}'][f'{feature["fid"]}']['lokalizacja'] = msg
-                msg_location = f"Błąd lokalizacji mufy  | fid: {feature['fid']}  |  {location}\n"
-                layer_name = mufa_layer.name()
-                if layer_name not in self.error_features:
-                    self.error_features[layer_name] = {'features': [], 'errors': []}
-                self.error_features[layer_name]['features'].append(feature)
-                self.error_features[layer_name]['errors'].append(msg_location)
-                self.errors.append(msg_location)
+        # mufa_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
+        # slup_layer = None
+        # for layer in QgsProject.instance().mapLayers().values():
+        #     if 'slup' in layer.name().lower():
+        #         slup_layer = layer
+        #         break
+        #
+        # studnia_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxStudnia.currentText())[0]
+        # szafka_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSzafka.currentText())[0]
+        #
+        # if not slup_layer:
+        #     self.errors.append("Nie znaleziono warstwy słupów\n")
+        #     return
+        #
+        # valid_locations = set()
+        # for feature in slup_layer.getFeatures():
+        #     if feature['id']:
+        #         valid_locations.add(str(feature['id']))
+        # for feature in studnia_layer.getFeatures():
+        #     if feature['id']:
+        #         valid_locations.add(str(feature['id']))
+        # for feature in szafka_layer.getFeatures():
+        #     if feature['id']:
+        #         valid_locations.add(str(feature['id']))
+        #
+        # fieldnames = [field.name().casefold() for field in mufa_layer.fields()]
+        # location_idx = self.alias_index(slownik, 'location', fieldnames)
+        #
+        # for feature in mufa_layer.getFeatures():
+        #     location = str(feature[location_idx]) if feature[location_idx] else ''
+        #     if location and location not in valid_locations:
+        #         msg = f"Lokalizacja mufy ({location}) nie odpowiada żadnemu ID słupa/studni/szafki"
+        #         self.ERRORS_DICT[f'{mufa_layer.name()}'][f'{feature["fid"]}']['lokalizacja'] = msg
+        #         msg_location = f"Błąd lokalizacji mufy  | fid: {feature['fid']}  |  {location}\n"
+        #         layer_name = mufa_layer.name()
+        #         if layer_name not in self.error_features:
+        #             self.error_features[layer_name] = {'features': [], 'errors': []}
+        #         self.error_features[layer_name]['features'].append(feature)
+        #         self.error_features[layer_name]['errors'].append(msg_location)
+        #         self.errors.append(msg_location)
 
     def check_typ_wlasnosci(self):
         required_typ_wlasnosci_checks = {
@@ -549,6 +549,18 @@ class VerifyAttributes2:
             layer.updateFields()
 
 
+    def error_key_handler(self, layer_key, fid_key, error_key):
+        layer_name = f"Errors_{layer_key}"
+        layer = QgsProject.instance().mapLayersByName(layer_name)[0]
+        field_idx = layer.fields().indexOf(error_key)
+        for feat in layer.getFeatures():
+            if feat["fid"] == int(fid_key):
+                layer.startEditing()
+                layer.changeAttributeValue(feat.id(), field_idx,
+                                           self.ERRORS_DICT[layer_key][fid_key][error_key])
+                layer.commitChanges()
+
+
     def populate_error_columns(self):
         layer_keys = self.ERRORS_DICT.keys()
         for layer_key in layer_keys:
@@ -558,65 +570,19 @@ class VerifyAttributes2:
                 fid_NULL = ""
                 for error_key in error_keys:
                     if error_key is "intersekcjaKabel":
-                        lay = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0].name()
-                        layer_name = f"Errors_{lay}"
-                        layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-                        field_idx = layer.fields().indexOf(error_key)
-                        for feat in layer.getFeatures():
-                            if feat["fid"] == int(fid_key):
-                                layer.startEditing()
-                                layer.changeAttributeValue(feat.id(), field_idx,
-                                                           self.ERRORS_DICT[layer_key][fid_key][error_key])
-                                layer.commitChanges()
+                        self.error_key_handler(layer_key, fid_key, error_key)
 
                     if error_key is "splitterNazwaSpecyfikacja":
-                        lay = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0].name()
-                        layer_name = f"Errors_{lay}"
-                        layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-                        field_idx = layer.fields().indexOf(error_key)
-
-                        for feat in layer.getFeatures():
-                            if feat["fid"] == int(fid_key):
-                                layer.startEditing()
-                                layer.changeAttributeValue(feat.id(), field_idx,
-                                                           self.ERRORS_DICT[layer_key][fid_key][error_key])
-                                layer.commitChanges()
+                        self.error_key_handler(layer_key, fid_key, error_key)
 
                     if error_key is "typWłasności":
-                        layer_name = f"Errors_{layer_key}"
-                        layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-                        field_idx = layer.fields().indexOf(error_key)
-
-                        for feat in layer.getFeatures():
-                            if feat["fid"] == int(fid_key):
-                                layer.startEditing()
-                                layer.changeAttributeValue(feat.id(), field_idx,
-                                                           self.ERRORS_DICT[layer_key][fid_key][error_key])
-                                layer.commitChanges()
+                        self.error_key_handler(layer_key, fid_key, error_key)
 
                     if error_key is "geometriaBudynku":
-                        layer_name = f"Errors_{layer_key}"
-                        layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-                        field_idx = layer.fields().indexOf(error_key)
-                        for feat in layer.getFeatures():
-                            if feat["fid"] == int(fid_key):
-                                layer.startEditing()
-                                layer.changeAttributeValue(feat.id(), field_idx,
-                                                           self.ERRORS_DICT[layer_key][fid_key][error_key])
-                                layer.commitChanges()
+                        self.error_key_handler(layer_key, fid_key, error_key)
 
                     if error_key is "końcówkiKabla":
-                        layer_name = f"Errors_{layer_key}"
-                        layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-                        field_idx = layer.fields().indexOf(error_key)
-                        for feat in layer.getFeatures():
-
-                            if feat["fid"] == int(fid_key):
-                                layer.startEditing()
-                                layer.changeAttributeValue(feat.id(), field_idx,
-                                                           self.ERRORS_DICT[layer_key][fid_key][error_key])
-                                layer.commitChanges()
-
+                        self.error_key_handler(layer_key, fid_key, error_key)
 
                     else:
                         layer_name = f"Errors_{layer_key}"
@@ -640,77 +606,79 @@ class VerifyAttributes2:
             QgsLabeling
         from qgis.PyQt.QtCore import QVariant
         from qgis.PyQt.QtGui import QColor
-    
+
         if self.first_start == True:
             self.first_start = False
             self.dlg = VerifyAttributes2Dialog()
             self.dlg.pushButton.clicked.connect(self.select_output_file)
-    
+
         layer_patterns = {
-        self.dlg.comboBoxZapas: ['zapas'],
-        self.dlg.comboBoxKabel: ['kabel'],
-        self.dlg.comboBoxMufa: ['mufa'],
-        self.dlg.comboBoxPunkt: ['punkt'],
-        self.dlg.comboBoxSzafka: ['szafka'],
-        self.dlg.comboBoxStudnia: ['studnia'],
-        self.dlg.comboBoxWykop: ['wykop'],
-        self.dlg.comboBoxLinia: ['linia'],
-        self.dlg.comboBoxBudynek: ['budynek']
+            self.dlg.comboBoxZapas: ['zapas'],
+            self.dlg.comboBoxKabel: ['kabel'],
+            self.dlg.comboBoxMufa: ['mufa'],
+            self.dlg.comboBoxPunkt: ['punkt'],
+            self.dlg.comboBoxSzafka: ['szafka'],
+            self.dlg.comboBoxStudnia: ['studnia'],
+            self.dlg.comboBoxWykop: ['wykop'],
+            self.dlg.comboBoxLinia: ['linia'],
+            self.dlg.comboBoxBudynek: ['budynek']
         }
 
         layers = QgsProject.instance().layerTreeRoot().children()
+
         layer_names = [layer.name() for layer in layers]
 
         for box in layer_patterns:
             box.clear()
             box.addItems(layer_names)
-            
+
             for pattern in layer_patterns[box]:
-                matching_layer = next((name for name in layer_names 
-                                    if pattern.lower() in name.lower()), None)
+                matching_layer = next((name for name in layer_names
+                                       if pattern.lower() in name.lower()), None)
                 if matching_layer:
                     box.setCurrentText(matching_layer)
                     break
-    
+
         self.dlg.show()
         result = self.dlg.exec_()
         if result:
             print("")
             self.error_features = {}
-    
+
             self.check_for_NULLS(slownik)
             self.check_zapas_intersects_kabel()
             self.check_mufa()
             self.check_typ_wlasnosci()
             self.check_budynek()
             self.check_kabel_endpoints()
-            self.write_results()
-    
+
+            # self.write_results()
+
             for layer_name, error_data in self.error_features.items():
                 if not error_data['features']:
                     continue
-    
+
                 source_layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-    
+
                 geom_type = {
                     QgsWkbTypes.PointGeometry: 'Point',
                     QgsWkbTypes.LineGeometry: 'LineString',
                     QgsWkbTypes.PolygonGeometry: 'Polygon'
                 }.get(source_layer.geometryType(), 'Point')
-    
+
                 error_layer = QgsVectorLayer(
                     f'{geom_type}?crs={source_layer.crs().authid()}',
                     f'Errors_{layer_name}',
                     'memory'
                 )
-    
+
                 error_layer.dataProvider().addAttributes(source_layer.fields())
                 error_layer.dataProvider().addAttributes([QgsField("error_description", QVariant.String)])
                 error_layer.updateFields()
-    
+
                 new_features = []
                 unique_features = {}
-    
+
                 for feature, error in zip(error_data['features'], error_data['errors']):
                     feature_id = feature.id()
                     if feature_id not in unique_features:
@@ -719,7 +687,7 @@ class VerifyAttributes2:
                             'errors': []
                         }
                     unique_features[feature_id]['errors'].append(error)
-    
+
                 for feature_data in unique_features.values():
                     new_feat = QgsFeature(error_layer.fields())
                     attrs = feature_data['feature'].attributes()
@@ -731,9 +699,9 @@ class VerifyAttributes2:
                     new_feat.setAttributes(attrs)
                     new_feat.setGeometry(feature_data['feature'].geometry())
                     new_features.append(new_feat)
-    
+
                 error_layer.dataProvider().addFeatures(new_features)
-    
+
                 if error_layer.geometryType() == QgsWkbTypes.PointGeometry:
                     symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.PointGeometry)
                     symbol_layer = QgsSimpleMarkerSymbolLayer()
@@ -755,60 +723,60 @@ class VerifyAttributes2:
                     symbol_layer.setStrokeColor(QColor(255, 0, 0))
                     symbol_layer.setStrokeWidth(0.8)
                     symbol.changeSymbolLayer(0, symbol_layer)
-    
+
                 renderer = QgsSingleSymbolRenderer(symbol)
                 error_layer.setRenderer(renderer)
-    
+
                 label_settings = QgsPalLayerSettings()
                 text_format = QgsTextFormat()
-    
+
                 # Set up text color and size
                 text_format.setColor(QColor(255, 0, 0))
                 text_format.setSize(10)
-    
+
                 # Add white buffer around text
                 text_buffer = QgsTextBufferSettings()
                 text_buffer.setEnabled(True)
                 text_buffer.setSize(0.8)  # Thin buffer
                 text_buffer.setColor(QColor(255, 255, 255))  # White color
                 text_format.setBuffer(text_buffer)
-    
+
                 label_settings.setFormat(text_format)
                 label_settings.fieldName = "error_description"
                 label_settings.enabled = True
-    
+
                 if error_layer.geometryType() == QgsWkbTypes.LineGeometry:
                     label_settings.placement = QgsPalLayerSettings.Line
                     line_settings = label_settings.lineSettings()
                     line_settings.setPlacementFlags(QgsLabeling.LinePlacementFlag.OnLine)
                     label_settings.setLineSettings(line_settings)
-    
+
                 error_layer.setLabeling(QgsVectorLayerSimpleLabeling(label_settings))
                 error_layer.setLabelsEnabled(True)
-    
+
                 # Get the layer tree
                 root = QgsProject.instance().layerTreeRoot()
-    
+
                 # Find the source layer in the layer tree
                 source_layer_node = None
                 for child in root.children():
                     if child.layer() and child.layer().id() == source_layer.id():
                         source_layer_node = child
                         break
-    
+
                 # Add the error layer to the project but don't add it to the tree yet
                 error_layer_id = error_layer.id()
                 QgsProject.instance().addMapLayer(error_layer, False)
-    
+
                 if source_layer_node:
                     # Insert the error layer right below its source layer
                     root.insertLayer(root.children().index(source_layer_node) + 1, error_layer)
                 else:
                     # If source layer not found in tree, add to root
                     root.addLayer(error_layer)
-    
-                error_layer.triggerRepaint()
-    
-            print("koniec")
-    
 
+                error_layer.triggerRepaint()
+
+            self.add_error_columns()
+            self.populate_error_columns()
+            print("koniec")
