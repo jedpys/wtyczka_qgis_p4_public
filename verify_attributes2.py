@@ -562,6 +562,9 @@ class VerifyAttributes2:
             self.dlg.comboBoxBudynek: ['budynek']
         }
 
+        for comboBox in layer_patterns:
+            comboBox.setDisabled(True)
+         
         self.required_NULL_checks = {
             self.dlg.comboBoxZapas: ['length', 'location'],
             self.dlg.comboBoxKabel: ['spec_id', 'route lenght', 'owner_type', 'owner'],
