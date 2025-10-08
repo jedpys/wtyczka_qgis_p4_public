@@ -466,15 +466,13 @@ class VerifyAttributes2:
         for layer_box in required_NULL_checks:
             lay = QgsProject.instance().mapLayersByName(layer_box.currentText())[0].name()
             layer_name = f"Errors_{lay}"
-            print(layer_name)
 
             if len(QgsProject.instance().mapLayersByName(layer_name)) == 0:
-                print("skipped")
                 continue
 
             layer = QgsProject.instance().mapLayersByName(layer_name)[0]
             provider = layer.dataProvider()
-            area_field = QgsField("Wartości NULL", QVariant.Int)
+            area_field = QgsField("Wartości NULL", QVariant.String)
             provider.addAttributes([area_field])
             layer.updateFields()
 
@@ -484,7 +482,7 @@ class VerifyAttributes2:
         if len(QgsProject.instance().mapLayersByName(layer_name)) != 0:
             layer = QgsProject.instance().mapLayersByName(layer_name)[0]
             provider = layer.dataProvider()
-            area_field = QgsField("intersekcjaKabel", QVariant.Int)
+            area_field = QgsField("intersekcjaKabel", QVariant.String)
             provider.addAttributes([area_field])
             layer.updateFields()
 
@@ -494,7 +492,7 @@ class VerifyAttributes2:
         if len(QgsProject.instance().mapLayersByName(layer_name)) != 0:
             layer = QgsProject.instance().mapLayersByName(layer_name)[0]
             provider = layer.dataProvider()
-            area_field = QgsField("splitterNazwaSpecyfikacja", QVariant.Int)
+            area_field = QgsField("splitterNazwaSpecyfikacja", QVariant.String)
             provider.addAttributes([area_field])
             layer.updateFields()
 
@@ -504,12 +502,11 @@ class VerifyAttributes2:
             layer_name = f"Errors_{lay}"
 
             if len(QgsProject.instance().mapLayersByName(layer_name)) == 0:
-                print("skipped")
                 continue
 
             layer = QgsProject.instance().mapLayersByName(layer_name)[0]
             provider = layer.dataProvider()
-            area_field = QgsField("typWłasności", QVariant.Int)
+            area_field = QgsField("typWłasności", QVariant.String)
             provider.addAttributes([area_field])
             layer.updateFields()
 
@@ -519,10 +516,79 @@ class VerifyAttributes2:
         if len(QgsProject.instance().mapLayersByName(layer_name)) != 0:
             layer = QgsProject.instance().mapLayersByName(layer_name)[0]
             provider = layer.dataProvider()
-            area_field = QgsField("geometriaBudynku", QVariant.Int)
+            area_field = QgsField("geometriaBudynku", QVariant.String)
             provider.addAttributes([area_field])
             layer.updateFields()
+    def populate_error_columns(self):
 
+        layer_keys = self.ERRORS_DICT.keys()
+        for layer_key in layer_keys:
+            fid_keys = self.ERRORS_DICT[layer_key].keys()
+            for fid_key in fid_keys:
+                error_keys = self.ERRORS_DICT[layer_key][fid_key].keys()
+                fid_NULL = ""
+                for error_key in error_keys:
+                    if error_key is "intersekcjaKabel":
+                        lay = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0].name()
+                        layer_name = f"Errors_{lay}"
+                        layer = QgsProject.instance().mapLayersByName(layer_name)[0]
+                        field_idx = layer.fields().indexOf(error_key)
+                        for feat in layer.getFeatures():
+                            if feat["fid"] == int(fid_key):
+                                layer.startEditing()
+                                layer.changeAttributeValue(feat.id(), field_idx, self.ERRORS_DICT[layer_key][fid_key][error_key])
+                                layer.commitChanges()
+
+
+                    if error_key is "splitterNazwaSpecyfikacja":
+                        lay = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0].name()
+                        layer_name = f"Errors_{lay}"
+                        layer = QgsProject.instance().mapLayersByName(layer_name)[0]
+                        field_idx = layer.fields().indexOf(error_key)
+
+                        for feat in layer.getFeatures():
+                            if feat["fid"] == int(fid_key):
+                                layer.startEditing()
+                                layer.changeAttributeValue(feat.id(), field_idx,
+                                                           self.ERRORS_DICT[layer_key][fid_key][error_key])
+                                layer.commitChanges()
+
+
+                    if error_key is "typWłasności":
+                        layer_name = f"Errors_{layer_key}"
+                        layer = QgsProject.instance().mapLayersByName(layer_name)[0]
+                        field_idx = layer.fields().indexOf(error_key)
+
+                        for feat in layer.getFeatures():
+                            if feat["fid"] == int(fid_key):
+                                layer.startEditing()
+                                layer.changeAttributeValue(feat.id(), field_idx,
+                                                           self.ERRORS_DICT[layer_key][fid_key][error_key])
+                                layer.commitChanges()
+
+                    if error_key is "geometriaBudynku":
+                        layer_name = f"Errors_{layer_key}"
+                        layer = QgsProject.instance().mapLayersByName(layer_name)[0]
+                        field_idx = layer.fields().indexOf(error_key)
+                        for feat in layer.getFeatures():
+                            if feat["fid"] == int(fid_key):
+                                layer.startEditing()
+                                layer.changeAttributeValue(feat.id(), field_idx,
+                                                           self.ERRORS_DICT[layer_key][fid_key][error_key])
+                                layer.commitChanges()
+
+
+                    else:
+                        layer_name = f"Errors_{layer_key}"
+                        layer = QgsProject.instance().mapLayersByName(layer_name)[0]
+                        if error_key not in ["intersekcjaKabel", "splitterNazwaSpecyfikacja", "typWłasności", "geometriaBudynku"]:
+                            fid_NULL += f"{error_key} | "
+                            field_idx = layer.fields().indexOf("Wartości NULL")
+                            for feat in layer.getFeatures():
+                                if feat["fid"] == int(fid_key):
+                                    layer.startEditing()
+                                    layer.changeAttributeValue(feat.id(), field_idx, fid_NULL)
+                                    layer.commitChanges()
     def run(self):
         """Run method that performs all the real work"""
         from qgis.core import QgsSingleSymbolRenderer, QgsSymbol, \
