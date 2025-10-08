@@ -434,6 +434,38 @@ class VerifyAttributes2:
                 self.errors.append(msg_budynek_unknown_geom)
 
 
+     def check_kabel_endpoints(self):
+        layer_mufa = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
+        layer_szafka = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSzafka.currentText())[0]
+        layer_kabel = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
+        layer_name = layer_kabel.name()
+        print(self.ERRORS_DICT.items())
+
+        if layer_name not in self.error_features:
+            self.error_features[layer_name] = {'features': [], 'errors': []}
+
+        geom_mufa = [feature.geometry() for feature in layer_mufa.getFeatures()]
+        geom_szafka = [feature.geometry() for feature in layer_szafka.getFeatures()]
+        correct_endpoints = []
+
+        for mufa in geom_mufa:
+            correct_endpoints.append(mufa.get())
+
+        for szafka in geom_szafka:
+            correct_endpoints.append(szafka.get())
+
+        for kabel in layer_kabel.getFeatures():
+            geom_kabel = kabel.geometry()
+            for part in geom_kabel.get():
+                start = part[0]
+                end = part[-1]
+                if start not in correct_endpoints or end not in correct_endpoints:
+                    msg_endpoints = f"Brak mufy/szafki na końcówce kabla."
+                    self.ERRORS_DICT[f'{layer_name}'][f'{kabel["fid"]}']['końcówkiKabla'] = msg_endpoints
+
+                else: continue
+                 
+
     def write_results(self):
         filename = self.dlg.lineEdit.text()
         with open(filename, 'w') as file:
@@ -519,7 +551,18 @@ class VerifyAttributes2:
             area_field = QgsField("geometriaBudynku", QVariant.String)
             provider.addAttributes([area_field])
             layer.updateFields()
-    def populate_error_columns(self):
+
+     
+        lay = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0].name()
+        layer_name = f"Errors_{lay}"
+        if len(QgsProject.instance().mapLayersByName(layer_name)) != 0:
+            layer = QgsProject.instance().mapLayersByName(layer_name)[0]
+            provider = layer.dataProvider()
+            area_field = QgsField("końcówkiKabla", QVariant.String)
+            provider.addAttributes([area_field])
+            layer.updateFields()
+ 
+def populate_error_columns(self):
 
         layer_keys = self.ERRORS_DICT.keys()
         for layer_key in layer_keys:
@@ -576,12 +619,24 @@ class VerifyAttributes2:
                                 layer.changeAttributeValue(feat.id(), field_idx,
                                                            self.ERRORS_DICT[layer_key][fid_key][error_key])
                                 layer.commitChanges()
+                             
+                    if error_key is "końcówkiKabla":
+                        layer_name = f"Errors_{layer_key}"
+                        layer = QgsProject.instance().mapLayersByName(layer_name)[0]
+                        field_idx = layer.fields().indexOf(error_key)
+                        for feat in layer.getFeatures():
+
+                            if feat["fid"] == int(fid_key):
+                                layer.startEditing()
+                                layer.changeAttributeValue(feat.id(), field_idx,
+                                                           self.ERRORS_DICT[layer_key][fid_key][error_key])
+                                layer.commitChanges()
 
 
                     else:
                         layer_name = f"Errors_{layer_key}"
                         layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-                        if error_key not in ["intersekcjaKabel", "splitterNazwaSpecyfikacja", "typWłasności", "geometriaBudynku"]:
+                        if error_key not in ["intersekcjaKabel", "splitterNazwaSpecyfikacja", "typWłasności", "geometriaBudynku", "końcówkiKabla"]:
                             fid_NULL += f"{error_key} | "
                             field_idx = layer.fields().indexOf("Wartości NULL")
                             for feat in layer.getFeatures():
@@ -750,3 +805,4 @@ class VerifyAttributes2:
                 error_layer.triggerRepaint()
 
             print("koniec")
+
