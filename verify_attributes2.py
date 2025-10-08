@@ -82,7 +82,8 @@ class VerifyAttributes2:
         self.errors_Wykop = []
         self.errors_Linia = []
         self.ERRORS_DICT = {}
-
+        self.required_NULL_checks = {}
+        self.required_typ_wlasnosci_checks = {}
     # noinspection PyMethodMayBeStatic
     def tr(self, message):
         """Get the translation for a string using Qt translation API.
@@ -216,24 +217,13 @@ class VerifyAttributes2:
                 pass
 
     def check_for_NULLS(self, slownik):
-        required_NULL_checks = {
-            self.dlg.comboBoxZapas: ['length', 'location'],
-            self.dlg.comboBoxKabel: ['spec_id', 'route lenght', 'owner_type', 'owner'],
-            self.dlg.comboBoxMufa: ['location', 'spec_id', 'owner_type', 'owner'],
-            self.dlg.comboBoxPunkt: ['spec_id'],
-            self.dlg.comboBoxSzafka: ['spec_id', 'name', 'owner_type', 'owner', 'street_type', 'street_name', 'number'],
-            self.dlg.comboBoxStudnia: ['spec_id', 'owner_type', 'owner', 'street_type', 'street_name', 'number'],
-            self.dlg.comboBoxWykop: ['measured_length', 'owner_type', 'owner', 'type'],
-            self.dlg.comboBoxLinia: ['measured_length', 'owner_type', 'owner']
-        }
-
-        for layer_to_check in required_NULL_checks:
+        for layer_to_check in self.required_NULL_checks:
             layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
             layer_name = layer.name()
             self.error_features[layer_name] = {'features': [], 'errors': []}
             fieldnames = [field.name() for field in layer.fields()]
 
-            for attribute_to_check in required_NULL_checks.get(layer_to_check):
+            for attribute_to_check in self.required_NULL_checks.get(layer_to_check):
                 attribute = self.alias_index(slownik, attribute_to_check, fieldnames)
                 if not attribute:
                     msg_dopasowanie = f"Brak dopasowania: {attribute_to_check}  |  {fieldnames}\n"
@@ -390,16 +380,7 @@ class VerifyAttributes2:
                             break
 
     def check_typ_wlasnosci(self):
-        required_typ_wlasnosci_checks = {
-            self.dlg.comboBoxKabel,
-            self.dlg.comboBoxMufa,
-            self.dlg.comboBoxSzafka,
-            self.dlg.comboBoxStudnia,
-            self.dlg.comboBoxWykop,
-            self.dlg.comboBoxLinia
-        }
-
-        for layer_to_check in required_typ_wlasnosci_checks:
+        for layer_to_check in self.required_typ_wlasnosci_checks:
             layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
             fieldnames = [field.name() for field in layer.fields()]
 
@@ -484,27 +465,7 @@ class VerifyAttributes2:
             layer.updateFields()
 
     def add_error_columns(self):
-        required_NULL_checks = {
-            self.dlg.comboBoxZapas,
-            self.dlg.comboBoxKabel,
-            self.dlg.comboBoxMufa,
-            self.dlg.comboBoxPunkt,
-            self.dlg.comboBoxSzafka,
-            self.dlg.comboBoxStudnia,
-            self.dlg.comboBoxWykop,
-            self.dlg.comboBoxLinia
-        }
-
-        required_typ_wlasnosci_checks = {
-            self.dlg.comboBoxKabel,
-            self.dlg.comboBoxMufa,
-            self.dlg.comboBoxSzafka,
-            self.dlg.comboBoxStudnia,
-            self.dlg.comboBoxWykop,
-            self.dlg.comboBoxLinia
-        }
-
-        for layer_box in required_NULL_checks:
+        for layer_box in self.required_NULL_checks:
             lay = QgsProject.instance().mapLayersByName(layer_box.currentText())[0].name()
             layer_name = f"Errors_{lay}"
 
@@ -520,7 +481,7 @@ class VerifyAttributes2:
         layer_mufa = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
         self.add_attribute_field(layer_mufa, "splitterNazwaSpecyfikacja")
 
-        for layer_box in required_typ_wlasnosci_checks:
+        for layer_box in self.required_typ_wlasnosci_checks:
             lay = QgsProject.instance().mapLayersByName(layer_box.currentText())[0].name()
             layer_name = f"Errors_{lay}"
 
@@ -597,6 +558,26 @@ class VerifyAttributes2:
             self.dlg.comboBoxWykop: ['wykop'],
             self.dlg.comboBoxLinia: ['linia'],
             self.dlg.comboBoxBudynek: ['budynek']
+        }
+        
+        self.required_NULL_checks = {
+            self.dlg.comboBoxZapas,
+            self.dlg.comboBoxKabel,
+            self.dlg.comboBoxMufa,
+            self.dlg.comboBoxPunkt,
+            self.dlg.comboBoxSzafka,
+            self.dlg.comboBoxStudnia,
+            self.dlg.comboBoxWykop,
+            self.dlg.comboBoxLinia
+        }
+        
+        self.required_typ_wlasnosci_checks = {
+            self.dlg.comboBoxKabel,
+            self.dlg.comboBoxMufa,
+            self.dlg.comboBoxSzafka,
+            self.dlg.comboBoxStudnia,
+            self.dlg.comboBoxWykop,
+            self.dlg.comboBoxLinia
         }
 
         layers = QgsProject.instance().layerTreeRoot().children()
