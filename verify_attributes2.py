@@ -569,19 +569,7 @@ class VerifyAttributes2:
                 error_keys = self.ERRORS_DICT[layer_key][fid_key].keys()
                 fid_NULL = ""
                 for error_key in error_keys:
-                    if error_key is "intersekcjaKabel":
-                        self.error_key_handler(layer_key, fid_key, error_key)
-
-                    if error_key is "splitterNazwaSpecyfikacja":
-                        self.error_key_handler(layer_key, fid_key, error_key)
-
-                    if error_key is "typWłasności":
-                        self.error_key_handler(layer_key, fid_key, error_key)
-
-                    if error_key is "geometriaBudynku":
-                        self.error_key_handler(layer_key, fid_key, error_key)
-
-                    if error_key is "końcówkiKabla":
+                    if error_key in ["intersekcjaKabel", "splitterNazwaSpecyfikacja", "typWłasności", "geometriaBudynku", "końcówkiKabla"]:
                         self.error_key_handler(layer_key, fid_key, error_key)
 
                     else:
