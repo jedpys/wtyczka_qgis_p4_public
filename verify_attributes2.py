@@ -737,8 +737,6 @@ class VerifyAttributes2:
                         source_layer_node = child
                         break
 
-                # Add the error layer to the project but don't add it to the tree yet
-                error_layer_id = error_layer.id()
                 QgsProject.instance().addMapLayer(error_layer, False)
 
                 if source_layer_node:
