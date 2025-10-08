@@ -146,8 +146,6 @@ class VerifyAttributes2:
         :param add_to_menu: Flag indicating whether the action should also
             be added to the menu. Defaults to True.
         :type add_to_menu: bool
-
-        :param add_to_toolbar: Flag indicating whether the action should also
             be added to the toolbar. Defaults to True.
         :type add_to_toolbar: bool
 
@@ -401,7 +399,7 @@ class VerifyAttributes2:
                 file.write(line)
 
  
-       def add_error_columns(self):
+    def add_error_columns(self):
         required_NULL_checks = {
             self.dlg.comboBoxZapas,
             self.dlg.comboBoxKabel,
@@ -426,13 +424,15 @@ class VerifyAttributes2:
         for layer_box in required_NULL_checks:
             lay = QgsProject.instance().mapLayersByName(layer_box.currentText())[0].name()
             layer_name = f"Errors_{lay}"
+            print(layer_name)
 
             if len(QgsProject.instance().mapLayersByName(layer_name)) == 0:
+                print("skipped")
                 continue
 
             layer = QgsProject.instance().mapLayersByName(layer_name)[0]
             provider = layer.dataProvider()
-            area_field = QgsField("Wartości NULL", QVariant.String)
+            area_field = QgsField("Wartości NULL", QVariant.Int)
             provider.addAttributes([area_field])
             layer.updateFields()
 
@@ -442,7 +442,7 @@ class VerifyAttributes2:
         if len(QgsProject.instance().mapLayersByName(layer_name)) != 0:
             layer = QgsProject.instance().mapLayersByName(layer_name)[0]
             provider = layer.dataProvider()
-            area_field = QgsField("intersekcjaKabel", QVariant.String)
+            area_field = QgsField("intersekcjaKabel", QVariant.Int)
             provider.addAttributes([area_field])
             layer.updateFields()
 
@@ -452,7 +452,7 @@ class VerifyAttributes2:
         if len(QgsProject.instance().mapLayersByName(layer_name)) != 0:
             layer = QgsProject.instance().mapLayersByName(layer_name)[0]
             provider = layer.dataProvider()
-            area_field = QgsField("splitterNazwaSpecyfikacja", QVariant.String)
+            area_field = QgsField("splitterNazwaSpecyfikacja", QVariant.Int)
             provider.addAttributes([area_field])
             layer.updateFields()
 
@@ -462,11 +462,12 @@ class VerifyAttributes2:
             layer_name = f"Errors_{lay}"
 
             if len(QgsProject.instance().mapLayersByName(layer_name)) == 0:
+                print("skipped")
                 continue
 
             layer = QgsProject.instance().mapLayersByName(layer_name)[0]
             provider = layer.dataProvider()
-            area_field = QgsField("typWłasności", QVariant.String)
+            area_field = QgsField("typWłasności", QVariant.Int)
             provider.addAttributes([area_field])
             layer.updateFields()
 
@@ -476,101 +477,26 @@ class VerifyAttributes2:
         if len(QgsProject.instance().mapLayersByName(layer_name)) != 0:
             layer = QgsProject.instance().mapLayersByName(layer_name)[0]
             provider = layer.dataProvider()
-            area_field = QgsField("geometriaBudynku", QVariant.String)
+            area_field = QgsField("geometriaBudynku", QVariant.Int)
             provider.addAttributes([area_field])
             layer.updateFields()
 
-
-    def populate_error_columns(self):
-        
-        layer_keys = self.ERRORS_DICT.keys()
-        for layer_key in layer_keys:
-            fid_keys = self.ERRORS_DICT[layer_key].keys()
-            for fid_key in fid_keys:
-                error_keys = self.ERRORS_DICT[layer_key][fid_key].keys()
-                fid_NULL = ""
-                for error_key in error_keys:
-                    if error_key is "intersekcjaKabel":
-                        lay = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0].name()
-                        layer_name = f"Errors_{lay}"
-                        layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-                        field_idx = layer.fields().indexOf(error_key)
-                        for feat in layer.getFeatures():
-                            if feat["fid"] == int(fid_key):
-                                layer.startEditing()
-                                layer.changeAttributeValue(feat.id(), field_idx, self.ERRORS_DICT[layer_key][fid_key][error_key])
-                                layer.commitChanges()
-
-
-                    if error_key is "splitterNazwaSpecyfikacja":
-                        lay = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0].name()
-                        layer_name = f"Errors_{lay}"
-                        layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-                        field_idx = layer.fields().indexOf(error_key)
-
-                        for feat in layer.getFeatures():
-                            if feat["fid"] == int(fid_key):
-                                layer.startEditing()
-                                layer.changeAttributeValue(feat.id(), field_idx,
-                                                           self.ERRORS_DICT[layer_key][fid_key][error_key])
-                                layer.commitChanges()
-
-
-                    if error_key is "typWłasności":
-                        layer_name = f"Errors_{layer_key}"
-                        layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-                        field_idx = layer.fields().indexOf(error_key)
-
-                        for feat in layer.getFeatures():
-                            if feat["fid"] == int(fid_key):
-                                layer.startEditing()
-                                layer.changeAttributeValue(feat.id(), field_idx,
-                                                           self.ERRORS_DICT[layer_key][fid_key][error_key])
-                                layer.commitChanges()
-
-                    if error_key is "geometriaBudynku":
-                        layer_name = f"Errors_{layer_key}"
-                        layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-                        field_idx = layer.fields().indexOf(error_key)
-                        for feat in layer.getFeatures():
-                            if feat["fid"] == int(fid_key):
-                                layer.startEditing()
-                                layer.changeAttributeValue(feat.id(), field_idx,
-                                                           self.ERRORS_DICT[layer_key][fid_key][error_key])
-                                layer.commitChanges()
-
-
-                    else:
-                        layer_name = f"Errors_{layer_key}"
-                        layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-                        if error_key not in ["intersekcjaKabel", "splitterNazwaSpecyfikacja", "typWłasności", "geometriaBudynku"]:
-                            fid_NULL += f"{error_key} | "
-                            field_idx = layer.fields().indexOf("Wartości NULL")
-                            for feat in layer.getFeatures():
-                                if feat["fid"] == int(fid_key):
-                                    layer.startEditing()
-                                    layer.changeAttributeValue(feat.id(), field_idx, fid_NULL)
-                                    layer.commitChanges()
-
     def run(self):
         """Run method that performs all the real work"""
-        from qgis.core import QgsSingleSymbolRenderer, QgsSymbol, QgsSimpleMarkerSymbolLayer, \
+        from qgis.core import QgsSingleSymbolRenderer, QgsSymbol, QgsFilledMarkerSymbolLayer, \
                     QgsSimpleLineSymbolLayer, QgsSimpleFillSymbolLayer, QgsPalLayerSettings, \
                     QgsTextFormat, QgsVectorLayerSimpleLabeling, QgsVectorLayer, QgsField, QgsFeature, \
                     QgsLabeling
         from qgis.PyQt.QtCore import QVariant
         from qgis.PyQt.QtGui import QColor
-        # Create the dialog with elements (after translation) and keep reference
-        # Only create GUI ONCE in callback, so that it will only load when the plugin is started
+
         if self.first_start == True:
             self.first_start = False
             self.dlg = VerifyAttributes2Dialog()
             self.dlg.pushButton.clicked.connect(self.select_output_file)
 
-        # Fetch the currently loaded layers
         layers = QgsProject.instance().layerTreeRoot().children()
 
-        # Clear the contents of the comboBox and lineEdit from previous runs
         comboBoxes = (self.dlg.comboBoxZapas, self.dlg.comboBoxKabel, self.dlg.comboBoxMufa, self.dlg.comboBoxPunkt,
                   self.dlg.comboBoxSzafka, self.dlg.comboBoxStudnia, self.dlg.comboBoxWykop, self.dlg.comboBoxLinia,
                   self.dlg.comboBoxBudynek)
@@ -578,8 +504,6 @@ class VerifyAttributes2:
             box.addItems([layer.name() for layer in layers])
             self.errors = []
 
-        # Populate the comboBox with names of all the loaded layers
-        #self.dlg.comboBox.addItems([layer.name() for layer in layers])
 
         self.dlg.show()
         result = self.dlg.exec_()
@@ -634,6 +558,7 @@ class VerifyAttributes2:
                     if len(feature_data['errors']) > 1:
                         attrs.append("Więcej niż 1 uwaga - sprawdź komentarze")
                     else:
+                        print(f'test {feature_data['errors']}')
                         attrs.append(feature_data['errors'][0])
                     new_feat.setAttributes(attrs)
                     new_feat.setGeometry(feature_data['feature'].geometry())
@@ -643,15 +568,17 @@ class VerifyAttributes2:
 
                 if error_layer.geometryType() == QgsWkbTypes.PointGeometry:
                     symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.PointGeometry)
-                    symbol_layer = QgsSimpleMarkerSymbolLayer()
-                    symbol_layer.setColor(QColor(255, 0, 0))
-                    symbol_layer.setSize(4)
+                    symbol_layer = QgsSimpleMarkerSymbolLayer()  
+                    symbol_layer.setStrokeColor(QColor(255, 0, 0, 255))  
+                    symbol_layer.setFillColor(QColor(0, 0, 0, 0))  
+                    symbol_layer.setSize(3)  
+                    symbol_layer.setStrokeWidth(1)  
                     symbol.changeSymbolLayer(0, symbol_layer)
                 elif error_layer.geometryType() == QgsWkbTypes.LineGeometry:
                     symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.LineGeometry)
                     symbol_layer = QgsSimpleLineSymbolLayer()
                     symbol_layer.setColor(QColor(255, 0, 0))
-                    symbol_layer.setWidth(0.8)
+                    symbol_layer.setWidth(1)
                     symbol.changeSymbolLayer(0, symbol_layer)
                 else:  
                     symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.PolygonGeometry)
@@ -691,7 +618,26 @@ class VerifyAttributes2:
                 error_layer.setLabeling(QgsVectorLayerSimpleLabeling(label_settings))
                 error_layer.setLabelsEnabled(True)
                 
-                QgsProject.instance().addMapLayer(error_layer)
+                # Get the layer tree
+                root = QgsProject.instance().layerTreeRoot()
+                
+                # Find the source layer in the layer tree
+                source_layer_node = None
+                for child in root.children():
+                    if child.layer() and child.layer().id() == source_layer.id():
+                        source_layer_node = child
+                        break
+                
+                # Add the error layer to the project but don't add it to the tree yet
+                error_layer_id = error_layer.id()
+                QgsProject.instance().addMapLayer(error_layer, False)
+                
+                if source_layer_node:
+                    # Insert the error layer right below its source layer
+                    root.insertLayer(root.children().index(source_layer_node) + 1, error_layer)
+                else:
+                    # If source layer not found in tree, add to root
+                    root.addLayer(error_layer)
                 
                 error_layer.triggerRepaint()
 
