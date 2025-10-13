@@ -84,6 +84,7 @@ class VerifyAttributes2:
         self.ERRORS_DICT = {}
         self.required_NULL_checks = {}
         self.required_typ_wlasnosci_checks = {}
+        self.layer_names = []
 
     # noinspection PyMethodMayBeStatic
     def tr(self, message):
@@ -218,16 +219,7 @@ class VerifyAttributes2:
                 pass
 
     def create_ERRORS_DICT(self):
-        layer_names_group = []
-
-        root = QgsProject.instance().layerTreeRoot()
-        for group_str in groups:
-            group = root.findGroup(group_str)
-            if group is not None:
-                for child in group.children():
-                    layer_names_group.append(child.name())
-
-        for layer_name in layer_names_group:
+        for layer_name in self.layer_names:
             self.ERRORS_DICT.setdefault(f'{layer_name}', {})
             layer = QgsProject.instance().mapLayersByName(layer_name)[0]
             for feature in layer.getFeatures():
@@ -610,21 +602,19 @@ class VerifyAttributes2:
             self.dlg.comboBoxLinia
         }
 
-        layer_names_group = []
-
         root = QgsProject.instance().layerTreeRoot()
         for group_str in groups:
             group = root.findGroup(group_str)
             if group is not None:
                 for child in group.children():
-                    layer_names_group.append(child.name())
+                    self.layer_names.append(child.name())
 
         for box in layer_patterns:
             box.clear()
-            box.addItems(layer_names_group)
+            box.addItems(self.layer_names)
 
             for pattern in layer_patterns[box]:
-                matching_layer = next((name for name in layer_names_group
+                matching_layer = next((name for name in self.layer_names
                                        if pattern.lower() in name.lower()), None)
                 if matching_layer:
                     box.setCurrentText(QgsProject.instance().mapLayersByName(matching_layer)[0].name())
