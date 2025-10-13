@@ -101,6 +101,7 @@ class VerifyAttributes2:
         # noinspection PyTypeChecker,PyArgumentList,PyCallByClass
         return QCoreApplication.translate('VerifyAttributes2', message)
 
+
     def add_action(
             self,
             icon_path,
@@ -173,6 +174,7 @@ class VerifyAttributes2:
 
         return action
 
+
     def initGui(self):
         """Create the menu entries and toolbar icons inside the QGIS GUI."""
 
@@ -186,6 +188,7 @@ class VerifyAttributes2:
         # will be set False in run()
         self.first_start = True
 
+
     def unload(self):
         """Removes the plugin menu item and icon from QGIS GUI."""
         for action in self.actions:
@@ -194,10 +197,12 @@ class VerifyAttributes2:
                 action)
             self.iface.removeToolBarIcon(action)
 
+
     def select_output_file(self):
         filename, _filter = QFileDialog.getSaveFileName(
             self.dlg, "Select   output file ", "", '*.txt')
         self.dlg.lineEdit.setText(filename)
+
 
     def geometry(self, fieldnames, data, latitude="LATITUDE", longitude="LONGITUDE"):
         lat = fieldnames.index(latitude)
@@ -207,7 +212,7 @@ class VerifyAttributes2:
         for point in data:
             if str(point[lat]) == "" or str(point[lon]) == "":
                 empty_geom.append(point)
-        # print("EMPTY GEOM", empty_geom)
+
 
     def alias_index(self, dict, attribute, fieldnames):
         aliases = dict.get(attribute)
@@ -218,14 +223,13 @@ class VerifyAttributes2:
             else:
                 pass
 
+
     def create_ERRORS_DICT(self):
         for layer_name in self.layer_names:
             self.ERRORS_DICT.setdefault(f'{layer_name}', {})
             layer = QgsProject.instance().mapLayersByName(layer_name)[0]
             for feature in layer.getFeatures():
                 self.ERRORS_DICT[layer.name()].setdefault(f'{feature[0]}', {})
-
-
 
 
     def check_for_NULLS(self, slownik):
@@ -249,6 +253,7 @@ class VerifyAttributes2:
                             self.errors.append(msg_null)
                             self.error_features[layer_name]['features'].append(feature)
                             self.error_features[layer_name]['errors'].append(msg_null)
+
 
     def check_zapas_intersects_kabel(self):
         layer_zapas = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0]
@@ -283,6 +288,7 @@ class VerifyAttributes2:
                 self.error_features[layer_name]['errors'].append(msg_doesnt_intersect)
             else:
                 pass
+
 
     def check_mufa(self):
         layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
@@ -388,6 +394,7 @@ class VerifyAttributes2:
                         if found_within_buffer:
                             break
 
+
     def check_typ_wlasnosci(self):
         for layer_to_check in self.required_typ_wlasnosci_checks:
             layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
@@ -468,29 +475,27 @@ class VerifyAttributes2:
 
 
     def add_attribute_field(self, lay, attribute_string):
-        # original_layer_name = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0].name()
-        original_layer_name = lay.name()
-        # layer_name = f"Errors_{original_layer_name}"
-        layer_name = original_layer_name
+        lay_name = lay.name()
+        error_layer_name = f"Errors_{lay_name}"
 
-        if len(QgsProject.instance().mapLayersByName(layer_name)) != 0:
-            layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-            provider = layer.dataProvider()
+        if len(QgsProject.instance().mapLayersByName(error_layer_name)) != 0:
+            error_layer = QgsProject.instance().mapLayersByName(error_layer_name)[0]
+            provider = error_layer.dataProvider()
             area_field = QgsField(attribute_string, QVariant.String)
             provider.addAttributes([area_field])
-            layer.updateFields()
+            error_layer.updateFields()
 
 
     def add_error_columns(self):
         for layer_box in self.required_NULL_checks:
             lay = QgsProject.instance().mapLayersByName(layer_box.currentText())[0].name()
+            print("lay", lay)
             layer_name = f"Errors_{lay}"
 
             if len(QgsProject.instance().mapLayersByName(layer_name)) == 0:
                 continue
 
-            layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-            self.add_attribute_field(layer, "Wartości NULL")
+            self.add_attribute_field(QgsProject.instance().mapLayersByName(layer_box.currentText())[0], "Wartości NULL")
 
         layer_zapas = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0]
         self.add_attribute_field(layer_zapas, "intersekcjaKabel")
@@ -505,8 +510,7 @@ class VerifyAttributes2:
             if len(QgsProject.instance().mapLayersByName(layer_name)) == 0:
                 continue
 
-            layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-            self.add_attribute_field(layer, "typWłasności")
+            self.add_attribute_field(QgsProject.instance().mapLayersByName(layer_box.currentText())[0], "typWłasności")
 
         layer_budynek = QgsProject.instance().mapLayersByName(self.dlg.comboBoxBudynek.currentText())[0]
         self.add_attribute_field(layer_budynek, "geometriaBudynku")
