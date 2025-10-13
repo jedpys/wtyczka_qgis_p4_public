@@ -446,12 +446,16 @@ class VerifyAttributes2:
                     msg_budynek_geom = f"Polilinia budynku nie zamyka się: Punkt początkowy {geom[0]}, Punkt końcowy: {geom[len(geom) - 1]}\n"
                     self.ERRORS_DICT[f'{layer.name()}'][f'{feature["fid"]}']['geometriaBudynku'] = msg_budynek_geom
                     self.errors.append(msg_budynek_geom)
+                    self.error_features[layer.name()]['features'].append(feature)
+                    self.error_features[layer.name()]['errors'].append(msg_budynek_geom)
 
 
             else:
                 msg_budynek_unknown_geom = ("Nieprzewidziany typ geometrii.\n")
                 self.ERRORS_DICT[f'{layer.name()}'][f'{feature["fid"]}']['geometriaBudynku'] = msg_budynek_unknown_geom
                 self.errors.append(msg_budynek_unknown_geom)
+                self.error_features[layer.name()]['features'].append(feature)
+                self.error_features[layer.name()]['errors'].append(msg_budynek_unknown_geom)
 
 
     def check_kabel_endpoints(self):
@@ -485,7 +489,8 @@ class VerifyAttributes2:
                     msg_endpoints = f"Brak mufy/szafki na końcówce kabla."
                     self.ERRORS_DICT[f'{layer_name}'][f'{kabel["fid"]}']['końcówkiKabla'] = msg_endpoints
                     self.errors.append(msg_endpoints + f" | fid: {kabel["fid"]}\n")
-
+                    self.error_features[layer_kabel.name()]['features'].append(kabel)
+                    self.error_features[layer_kabel.name()]['errors'].append(msg_endpoints)
                 else:
                     continue
 
