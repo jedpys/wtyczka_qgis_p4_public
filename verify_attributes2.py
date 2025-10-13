@@ -207,7 +207,7 @@ class VerifyAttributes2:
         for point in data:
             if str(point[lat]) == "" or str(point[lon]) == "":
                 empty_geom.append(point)
-        print("EMPTY GEOM", empty_geom)
+        # print("EMPTY GEOM", empty_geom)
 
     def alias_index(self, dict, attribute, fieldnames):
         aliases = dict.get(attribute)
@@ -400,6 +400,8 @@ class VerifyAttributes2:
                         feature[owner_type] == 'PŚO' and feature[owner] != 'PŚO'):
                     msg = f"Niezgodność typu własności ({feature[owner_type]}) i właściciela ({feature[owner]}).\n"
                     self.ERRORS_DICT[f'{layer.name()}'][f'{feature["fid"]}']['typWłasności'] = msg
+                    self.error_features[layer.name()]['features'].append(feature)
+                    self.error_features[layer.name()]['errors'].append(msg)
                     self.errors.append(msg)
 
 
@@ -676,7 +678,7 @@ class VerifyAttributes2:
                     if len(feature_data['errors']) > 1:
                         attrs.append("Więcej niż 1 uwaga - sprawdź komentarze")
                     else:
-                        print(f'test {feature_data['errors']}')
+                        # print(f'test {feature_data['errors']}')
                         attrs.append(feature_data['errors'][0])
                     new_feat.setAttributes(attrs)
                     new_feat.setGeometry(feature_data['feature'].geometry())
@@ -741,10 +743,10 @@ class VerifyAttributes2:
 
                 # Find the source layer in the layer tree
                 source_layer_node = None
-                for child in root.children():
-                    if child.layer() and child.layer().id() == source_layer.id():
-                        source_layer_node = child
-                        break
+                # for child in root.children():
+                #     if child.layer() and child.layer().id() == source_layer.id():
+                #         source_layer_node = child
+                #         break
 
                 QgsProject.instance().addMapLayer(error_layer, False)
 
