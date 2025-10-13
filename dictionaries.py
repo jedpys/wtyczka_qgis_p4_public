@@ -18,3 +18,5 @@ slownik = {
 
 not_NULL_errors = ["intersekcjaKabel", "splitterNazwaSpecyfikacja", "typWłasności",
                                      "geometriaBudynku", "końcówkiKabla", "lokalizacjaMufy"]
+
+groups = ["FIBER", "INFRASTRUCTURE", "ADDRESS", "BUILDING"]
