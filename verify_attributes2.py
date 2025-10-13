@@ -745,23 +745,25 @@ class VerifyAttributes2:
                 error_layer.setLabeling(QgsVectorLayerSimpleLabeling(label_settings))
                 error_layer.setLabelsEnabled(True)
 
-                # Get the layer tree
                 root = QgsProject.instance().layerTreeRoot()
-
-                # Find the source layer in the layer tree
-                source_layer_node = None
-                # for child in root.children():
-                #     if child.layer() and child.layer().id() == source_layer.id():
-                #         source_layer_node = child
-                #         break
 
                 QgsProject.instance().addMapLayer(error_layer, False)
 
-                if source_layer_node:
-                    # Insert the error layer right below its source layer
-                    root.insertLayer(root.children().index(source_layer_node) + 1, error_layer)
-                else:
-                    # If source layer not found in tree, add to root
+                def find_and_insert_layer(node, source_id, error_layer):
+                    if isinstance(node, QgsLayerTreeLayer):
+                        if node.layer().id() == source_id:
+                            parent = node.parent()
+                            children = parent.children()
+                            index = children.index(node)
+                            parent.insertLayer(index + 1, error_layer)
+                            return True
+                    else:
+                        for child in node.children():
+                            if find_and_insert_layer(child, source_id, error_layer):
+                                return True
+                    return False
+
+                if not find_and_insert_layer(root, source_layer.id(), error_layer):
                     root.addLayer(error_layer)
 
                 error_layer.triggerRepaint()
