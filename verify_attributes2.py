@@ -699,20 +699,20 @@ class VerifyAttributes2:
                     symbol_layer.setStrokeColor(QColor(255, 0, 0, 255))
                     symbol_layer.setFillColor(QColor(0, 0, 0, 0))
                     symbol_layer.setSize(3)
-                    symbol_layer.setStrokeWidth(1)
+                    symbol_layer.setStrokeWidth(3)
                     symbol.changeSymbolLayer(0, symbol_layer)
                 elif error_layer.geometryType() == QgsWkbTypes.LineGeometry:
                     symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.LineGeometry)
                     symbol_layer = QgsSimpleLineSymbolLayer()
                     symbol_layer.setColor(QColor(255, 0, 0))
-                    symbol_layer.setWidth(1)
+                    symbol_layer.setWidth(2)
                     symbol.changeSymbolLayer(0, symbol_layer)
                 else:
                     symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.PolygonGeometry)
                     symbol_layer = QgsSimpleFillSymbolLayer()
                     symbol_layer.setColor(QColor(255, 0, 0, 50))
                     symbol_layer.setStrokeColor(QColor(255, 0, 0))
-                    symbol_layer.setStrokeWidth(0.8)
+                    symbol_layer.setStrokeWidth(2)
                     symbol.changeSymbolLayer(0, symbol_layer)
 
                 renderer = QgsSingleSymbolRenderer(symbol)
