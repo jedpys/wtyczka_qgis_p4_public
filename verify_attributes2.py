@@ -297,7 +297,8 @@ class VerifyAttributes2:
 
         if len(specyfikacja) != len(nazwa):
             msg_unequal = "liczba atrybutów specyfikacja i nazwa jest nierówna\n"
-            self.errors = msg_unequal
+            print(msg_unequal)
+            self.errors.append(msg_unequal)
             return
 
         list_of_lists = []
@@ -469,7 +470,9 @@ class VerifyAttributes2:
     def add_attribute_field(self, lay, attribute_string):
         # original_layer_name = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0].name()
         original_layer_name = lay.name()
-        layer_name = f"Errors_{original_layer_name}"
+        # layer_name = f"Errors_{original_layer_name}"
+        layer_name = original_layer_name
+
         if len(QgsProject.instance().mapLayersByName(layer_name)) != 0:
             layer = QgsProject.instance().mapLayersByName(layer_name)[0]
             provider = layer.dataProvider()
