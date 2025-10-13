@@ -217,6 +217,25 @@ class VerifyAttributes2:
             else:
                 pass
 
+    def create_ERRORS_DICT(self):
+        layer_names_group = []
+
+        root = QgsProject.instance().layerTreeRoot()
+        for group_str in groups:
+            group = root.findGroup(group_str)
+            if group is not None:
+                for child in group.children():
+                    layer_names_group.append(child.name())
+
+        for layer_name in layer_names_group:
+            self.ERRORS_DICT.setdefault(f'{layer_name}', {})
+            layer = QgsProject.instance().mapLayersByName(layer_name)[0]
+            for feature in layer.getFeatures():
+                self.ERRORS_DICT[layer.name()].setdefault(f'{feature[0]}', {})
+
+
+
+
     def check_for_NULLS(self, slownik):
         for layer_to_check in self.required_NULL_checks:
             layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
@@ -232,9 +251,6 @@ class VerifyAttributes2:
 
                 else:
                     for feature in layer.getFeatures():
-                        self.ERRORS_DICT.setdefault(f'{layer.name()}', {})
-                        self.ERRORS_DICT[layer.name()].setdefault(f'{feature[0]}', {})
-
                         if not feature[attribute]:
                             self.ERRORS_DICT[f'{layer.name()}'][f'{feature[0]}'][f'{fieldnames[attribute]}'] = 'NULL'
                             msg_null = f"NULL in: |  {layer.name()}  |  {attribute_to_check}  | fid: {feature[0]}\n"
@@ -274,8 +290,7 @@ class VerifyAttributes2:
                 self.error_features[layer_name]['features'].append(zapas)
                 self.error_features[layer_name]['errors'].append(msg_doesnt_intersect)
             else:
-                print(f"Zapas na kablu  {zapas["fid"]}")
-                # self.ERRORS_DICT[f'{layer_zapas.name()}'][f'{zapas["fid"]}']['intersekcjaKabel'] = 'OK'
+                pass
 
     def check_mufa(self):
         layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
@@ -401,7 +416,6 @@ class VerifyAttributes2:
 
         for feature in layer.getFeatures():
             if QgsWkbTypes.geometryType(layer.wkbType()) == 2:
-                print("polygon\n")
                 continue
 
             elif QgsWkbTypes.geometryType(layer.wkbType()) == 1:
@@ -423,7 +437,6 @@ class VerifyAttributes2:
         layer_szafka = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSzafka.currentText())[0]
         layer_kabel = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
         layer_name = layer_kabel.name()
-        print(self.ERRORS_DICT.items())
 
         if layer_name not in self.error_features:
             self.error_features[layer_name] = {'features': [], 'errors': []}
@@ -563,14 +576,14 @@ class VerifyAttributes2:
                 QgsProject.instance().removeMapLayer(layer.id())
 
         layer_patterns = {
-            self.dlg.comboBoxZapas: ['zapas'],
+            self.dlg.comboBoxZapas: ['Zapas światłowodowy'],
             self.dlg.comboBoxKabel: ['Kabel światłowodowy'],
             self.dlg.comboBoxMufa: ['Mufa'],
-            self.dlg.comboBoxPunkt: ['punkt'],
+            self.dlg.comboBoxPunkt: ['Punkt dostępowy'],
             self.dlg.comboBoxSzafka: ['Szafka'],
             self.dlg.comboBoxStudnia: ['Studnia'],
             self.dlg.comboBoxWykop: ['Wykop'],
-            self.dlg.comboBoxLinia: ['linia'],
+            self.dlg.comboBoxLinia: ['Linia napowietrzna'],
             self.dlg.comboBoxBudynek: ['Budynek']
         }
 
@@ -623,7 +636,7 @@ class VerifyAttributes2:
             print("")
 
             self.error_features = {}
-
+            self.create_ERRORS_DICT()
             self.check_for_NULLS(slownik)
             self.check_zapas_intersects_kabel()
             self.check_mufa()
