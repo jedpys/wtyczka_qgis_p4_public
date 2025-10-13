@@ -30,14 +30,14 @@ from qgis.core import (QgsProject, Qgis, QgsSpatialIndex, QgsGeometry, QgsWkbTyp
                        QgsSimpleMarkerSymbolLayer, QgsSimpleLineSymbolLayer,
                        QgsSimpleFillSymbolLayer, QgsPalLayerSettings, QgsTextFormat,
                        QgsVectorLayerSimpleLabeling, QgsTextBufferSettings, QgsLabeling,
-                       QgsTextBufferSettings)
+                       QgsTextBufferSettings, QgsLayerTreeLayer)
 from qgis.utils import iface
 # Initialize Qt resources from file resources.py
 from .resources import *
 # Import the code for the dialog
 from .verify_attributes2_dialog import VerifyAttributes2Dialog
 import os.path
-from .dictionaries import slownik, not_NULL_errors
+from .dictionaries import slownik, not_NULL_errors, groups
 
 
 class VerifyAttributes2:
@@ -564,14 +564,14 @@ class VerifyAttributes2:
 
         layer_patterns = {
             self.dlg.comboBoxZapas: ['zapas'],
-            self.dlg.comboBoxKabel: ['kabel'],
-            self.dlg.comboBoxMufa: ['mufa'],
+            self.dlg.comboBoxKabel: ['Kabel światłowodowy'],
+            self.dlg.comboBoxMufa: ['Mufa'],
             self.dlg.comboBoxPunkt: ['punkt'],
-            self.dlg.comboBoxSzafka: ['szafka'],
-            self.dlg.comboBoxStudnia: ['studnia'],
-            self.dlg.comboBoxWykop: ['wykop'],
+            self.dlg.comboBoxSzafka: ['Szafka'],
+            self.dlg.comboBoxStudnia: ['Studnia'],
+            self.dlg.comboBoxWykop: ['Wykop'],
             self.dlg.comboBoxLinia: ['linia'],
-            self.dlg.comboBoxBudynek: ['budynek']
+            self.dlg.comboBoxBudynek: ['Budynek']
         }
 
         for comboBox in layer_patterns:
@@ -597,25 +597,31 @@ class VerifyAttributes2:
             self.dlg.comboBoxLinia
         }
 
-        layers = QgsProject.instance().layerTreeRoot().children()
+        layer_names_group = []
 
-        layer_names = [layer.name() for layer in layers]
+        root = QgsProject.instance().layerTreeRoot()
+        for group_str in groups:
+            group = root.findGroup(group_str)
+            if group is not None:
+                for child in group.children():
+                    layer_names_group.append(child.name())
 
         for box in layer_patterns:
             box.clear()
-            box.addItems(layer_names)
+            box.addItems(layer_names_group)
 
             for pattern in layer_patterns[box]:
-                matching_layer = next((name for name in layer_names
+                matching_layer = next((name for name in layer_names_group
                                        if pattern.lower() in name.lower()), None)
                 if matching_layer:
-                    box.setCurrentText(matching_layer)
+                    box.setCurrentText(QgsProject.instance().mapLayersByName(matching_layer)[0].name())
                     break
 
         self.dlg.show()
         result = self.dlg.exec_()
         if result:
             print("")
+
             self.error_features = {}
 
             self.check_for_NULLS(slownik)
