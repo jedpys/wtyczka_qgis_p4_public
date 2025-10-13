@@ -21,9 +21,9 @@
  *                                                                         *
  ***************************************************************************/
 """
-from qgis.PyQt.QtCore import QSettings, QTranslator, QCoreApplication, QFile, QIODevice, QVariant
+from qgis.PyQt.QtCore import *
 from qgis.PyQt.QtGui import QIcon
-from qgis.PyQt.QtWidgets import QAction, QFileDialog, QApplication
+from qgis.PyQt.QtWidgets import QAction, QFileDialog, QApplication, QProgressBar
 from qgis.core import (QgsProject, Qgis, QgsSpatialIndex, QgsGeometry, QgsWkbTypes,
                        QgsDxfExport, QgsCoordinateReferenceSystem, QgsVectorLayer,
                        QgsField, QgsFeature, QgsSingleSymbolRenderer, QgsSymbol,
@@ -32,6 +32,7 @@ from qgis.core import (QgsProject, Qgis, QgsSpatialIndex, QgsGeometry, QgsWkbTyp
                        QgsVectorLayerSimpleLabeling, QgsTextBufferSettings, QgsLabeling,
                        QgsTextBufferSettings, QgsLayerTreeLayer)
 from qgis.utils import iface
+import time
 # Initialize Qt resources from file resources.py
 from .resources import *
 # Import the code for the dialog
@@ -75,16 +76,15 @@ class VerifyAttributes2:
         # Must be set in initGui() to survive plugin reloads
         self.first_start = None
         self.errors = []
-        self.errors_Kabel = []
-        self.errors_Mufa = []
-        self.errors_Szafka = []
-        self.errors_Studnia = []
-        self.errors_Wykop = []
-        self.errors_Linia = []
         self.ERRORS_DICT = {}
         self.required_NULL_checks = {}
         self.required_typ_wlasnosci_checks = {}
         self.layer_names = []
+        self.progressMessageBar = iface.messageBar().createMessage("")
+        self.progress = QProgressBar()
+        self.progress.setMaximum(10)
+        self.progress.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        # self.progressMessageBar = iface.messageBar().createMessage("Doing something boring...")
 
     # noinspection PyMethodMayBeStatic
     def tr(self, message):
@@ -225,7 +225,10 @@ class VerifyAttributes2:
 
 
     def create_ERRORS_DICT(self):
+        self.progress.setMaximum(len(self.layer_names))
+
         for layer_name in self.layer_names:
+            self.update_progress_bar("Tworzenie słownika błędów")
             self.ERRORS_DICT.setdefault(f'{layer_name}', {})
             layer = QgsProject.instance().mapLayersByName(layer_name)[0]
             for feature in layer.getFeatures():
@@ -233,7 +236,10 @@ class VerifyAttributes2:
 
 
     def check_for_NULLS(self, slownik):
+        self.progress.setMaximum(len(self.required_NULL_checks))
+
         for layer_to_check in self.required_NULL_checks:
+            self.update_progress_bar("Sprawdzanie wartości NULL")
             layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
             layer_name = layer.name()
             self.error_features[layer_name] = {'features': [], 'errors': []}
@@ -268,7 +274,10 @@ class VerifyAttributes2:
 
         geom_kable = QgsGeometry.collectGeometry(geom_kable)
 
+        self.progress.setMaximum(layer_zapas.featureCount())
+
         for zapas in layer_zapas.getFeatures():
+            self.update_progress_bar("Sprawdzanie, czy zapas jest na kablu")
             geom = zapas.geometry()
 
             if not geom:
@@ -307,6 +316,8 @@ class VerifyAttributes2:
             self.errors.append(msg_unequal)
             return
 
+        self.progress.setMaximum(layer.featureCount())
+
         list_of_lists = []
         for spec in specyfikacja:
             spec_short = spec.split("specyfikacja")[0]
@@ -316,6 +327,7 @@ class VerifyAttributes2:
                     list_of_lists.append(list)
 
         for feature in layer.getFeatures():
+            self.update_progress_bar("Sprawdzanie specyfikacji i nazwy splittera w mufie")
             for list in list_of_lists:
                 new_list = []
                 new_list.append(str(feature[list[0]]))
@@ -357,6 +369,7 @@ class VerifyAttributes2:
         location_idx = self.alias_index(slownik, 'location', fieldnames)
 
         for feature in mufa_layer.getFeatures():
+            self.update_progress_bar("Sprawdzanie lokalizacji mufy")
             location = str(feature[location_idx]) if feature[location_idx] else ''
             if location:
                 if location not in valid_locations:
@@ -396,12 +409,16 @@ class VerifyAttributes2:
 
 
     def check_typ_wlasnosci(self):
+        self.progress.setMaximum(len(self.required_typ_wlasnosci_checks))
+
         for layer_to_check in self.required_typ_wlasnosci_checks:
             layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
             fieldnames = [field.name() for field in layer.fields()]
 
             owner_type = self.alias_index(slownik, 'owner_type', fieldnames)
             owner = self.alias_index(slownik, 'owner', fieldnames)
+
+            self.update_progress_bar(f"Sprawdzanie typu własności i właściciela w warstwie {layer.name()}")
 
             for feature in layer.getFeatures():
                 if (feature[owner_type] == 'Własna - P4' and feature[owner] != 'P4') or (
@@ -416,7 +433,10 @@ class VerifyAttributes2:
     def check_budynek(self):
         layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxBudynek.currentText())[0]
 
+        self.progress.setMaximum(layer.featureCount())
+
         for feature in layer.getFeatures():
+            self.update_progress_bar(f"Sprawdzanie geometrii budynków")
             if QgsWkbTypes.geometryType(layer.wkbType()) == 2:
                 continue
 
@@ -453,7 +473,10 @@ class VerifyAttributes2:
         for szafka in geom_szafka:
             correct_endpoints.append(szafka.get())
 
+        self.progress.setMaximum(layer_kabel.featureCount())
+
         for kabel in layer_kabel.getFeatures():
+            self.update_progress_bar(f"Sprawdzanie końcówek kabla")
             geom_kabel = kabel.geometry()
             for part in geom_kabel.get():
                 start = part[0]
@@ -469,8 +492,11 @@ class VerifyAttributes2:
 
     def write_results(self):
         filename = self.dlg.lineEdit.text()
+        self.progress.setMaximum(len(self.errors))
+
         with open(filename, 'w') as file:
             for line in self.errors:
+                self.update_progress_bar(f"Zapisywanie błędów do pliku")
                 file.write(line)
 
 
@@ -487,6 +513,8 @@ class VerifyAttributes2:
 
 
     def add_error_columns(self):
+        self.update_progress_bar(f"Dodawanie kolumn na błędy")
+
         for layer_box in self.required_NULL_checks:
             lay = QgsProject.instance().mapLayersByName(layer_box.currentText())[0].name()
             print("lay", lay)
@@ -536,7 +564,10 @@ class VerifyAttributes2:
 
     def populate_error_columns(self):
         layer_keys = self.ERRORS_DICT.keys()
+        self.progress.setMaximum(len(layer_keys))
+
         for layer_key in layer_keys:
+            self.update_progress_bar(f"Wpisywanie błędów do kolumn warstwy {layer_key}")
             fid_keys = self.ERRORS_DICT[layer_key].keys()
             for fid_key in fid_keys:
                 error_keys = self.ERRORS_DICT[layer_key][fid_key].keys()
@@ -556,6 +587,13 @@ class VerifyAttributes2:
                                     layer.startEditing()
                                     layer.changeAttributeValue(feat.id(), field_idx, fid_NULL)
                                     layer.commitChanges()
+
+    def update_progress_bar(self, message):
+        self.progressMessageBar = iface.messageBar().createMessage(f"{message}")
+        self.progressMessageBar.layout().addWidget(self.progress)
+        iface.messageBar().pushWidget(self.progressMessageBar, Qgis.Info)
+        self.progress.setValue(self.progress.value() + 1)
+        iface.messageBar().clearWidgets()
 
 
     def run(self):
@@ -645,7 +683,9 @@ class VerifyAttributes2:
 
             # self.write_results()
 
+            self.progress.setMaximum(len(self.error_features))
             for layer_name, error_data in self.error_features.items():
+                self.update_progress_bar(f"Tworzenie warstwy {layer_name} z błędami")
                 if not error_data['features']:
                     continue
 
@@ -745,29 +785,29 @@ class VerifyAttributes2:
                 error_layer.setLabeling(QgsVectorLayerSimpleLabeling(label_settings))
                 error_layer.setLabelsEnabled(True)
 
+                # Get the layer tree
                 root = QgsProject.instance().layerTreeRoot()
+
+                # Find the source layer in the layer tree
+                source_layer_node = None
+                # for child in root.children():
+                #     if child.layer() and child.layer().id() == source_layer.id():
+                #         source_layer_node = child
+                #         break
 
                 QgsProject.instance().addMapLayer(error_layer, False)
 
-                def find_and_insert_layer(node, source_id, error_layer):
-                    if isinstance(node, QgsLayerTreeLayer):
-                        if node.layer().id() == source_id:
-                            parent = node.parent()
-                            children = parent.children()
-                            index = children.index(node)
-                            parent.insertLayer(index + 1, error_layer)
-                            return True
-                    else:
-                        for child in node.children():
-                            if find_and_insert_layer(child, source_id, error_layer):
-                                return True
-                    return False
-
-                if not find_and_insert_layer(root, source_layer.id(), error_layer):
+                if source_layer_node:
+                    # Insert the error layer right below its source layer
+                    root.insertLayer(root.children().index(source_layer_node) + 1, error_layer)
+                else:
+                    # If source layer not found in tree, add to root
                     root.addLayer(error_layer)
 
                 error_layer.triggerRepaint()
 
             self.add_error_columns()
             self.populate_error_columns()
+
+
             print("koniec")
