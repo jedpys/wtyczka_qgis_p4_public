@@ -495,6 +495,41 @@ class VerifyAttributes2:
                     continue
 
 
+    def check_duplicate_geometries(self):
+        for layer_to_check in self.required_typ_wlasnosci_checks:
+            layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
+                
+            layer_name = layer.name()
+            
+            if layer_name not in self.error_features:
+                self.error_features[layer_name] = {'features': [], 'errors': []}
+            self.progress.setMaximum(layer.featureCount())
+            
+            geometry_dict = {}
+            
+            for feature in layer.getFeatures():
+                self.update_progress_bar(f"Sprawdzanie zduplikowanych obiektów w warstwie {layer_name}")
+                geom = feature.geometry()
+                if not geom or geom.isEmpty():
+                    continue
+
+                geom_wkt = geom.asWkt()
+                
+                if geom_wkt in geometry_dict:
+                    duplicate_fid = feature["fid"]
+                    original_fid = geometry_dict[geom_wkt]["fid"]
+                    
+                    msg = f"Zduplikowany obiekt - identyczna geometria jak obiekt o FID: {original_fid}"
+                    self.ERRORS_DICT[layer_name][str(duplicate_fid)]['duplikatyGeometrii'] = msg
+                    error_msg = f"Duplikat geometrii | fid: {duplicate_fid} | Identyczny z fid: {original_fid}\n"
+                    
+                    self.errors.append(error_msg)
+                    self.error_features[layer_name]['features'].append(feature)
+                    self.error_features[layer_name]['errors'].append(error_msg)
+                else:
+                    geometry_dict[geom_wkt] = {"fid": feature["fid"]}
+
+
     def write_results(self):
         filename = self.dlg.lineEdit.text()
         self.progress.setMaximum(len(self.errors))
@@ -553,6 +588,10 @@ class VerifyAttributes2:
 
         layer_mufa = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
         self.add_attribute_field(layer_mufa, "lokalizacjaMufy")
+
+        for layer in QgsProject.instance().mapLayers().values():
+            if any(name.lower() in layer.name().lower() for name in ['zapas', 'kabel', 'mufa', 'punkt', 'szafka', 'studnia', 'wykop', 'linia', 'slup']):
+                self.add_attribute_field(layer, "duplikatyGeometrii")
 
 
     def error_key_handler(self, layer_key, fid_key, error_key):
@@ -656,6 +695,18 @@ class VerifyAttributes2:
             self.dlg.comboBoxLinia
         }
 
+        self.required_geometry_checks = {
+            self.dlg.comboBoxZapas,
+            self.dlg.comboBoxKabel,
+            self.dlg.comboBoxMufa,
+            self.dlg.comboBoxPunkt,
+            self.dlg.comboBoxSzafka,
+            self.dlg.comboBoxStudnia,
+            self.dlg.comboBoxWykop,
+            self.dlg.comboBoxLinia,
+            self.dlg.comboBoxSlup
+        }
+
         self.required_nazwa_checks = {
             self.dlg.comboBoxKabel,
             self.dlg.comboBoxSzafka,
@@ -695,6 +746,7 @@ class VerifyAttributes2:
             self.check_typ_wlasnosci()
             self.check_budynek()
             self.check_kabel_endpoints()
+            self.check_duplicate_geometries()
 
             # self.write_results()
 
