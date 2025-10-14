@@ -7,7 +7,7 @@ slownik = {
     'owner_type': ['owner_type', 'typ własności', 'OWNER_TYPE', 'TYP WŁASNOŚCI', 'typ wlasnosci', 'TYP WLASNOSCI',
                    'Typ własności', 'typ_własności', 'upc_ownership_type'],
     'owner': ['owner', 'właściciel', 'OWNER', 'WŁAŚCICIEL', 'wlasciciel', 'WLASCICIEL', 'Właściciel', 'upc_owner'],
-    'name': ['name', 'nazwa', 'NAME', 'NAZWA'],
+    'name': ['name', 'nazwa', 'NAME', 'NAZWA', 'Nazwa', 'catv_pole_tag'],
     'street_type': ['street_type', 'typ ulicy', 'STREET_TYPE', 'TYP ULICY'],
     'street_name': ['street_name', 'nazwa ulicy', 'STREET_NAME', 'NAZWA ULICY'],
     'number': ['number', 'numer', 'NUMBER', 'NUMER', 'street_number'],
@@ -16,7 +16,7 @@ slownik = {
     'type': ['type', 'typ wykopu', 'TYPE', 'TYP WYKOPU']
 }
 
-not_NULL_errors = ["intersekcjaKabel", "splitterNazwaSpecyfikacja", "typWłasności",
-                                     "geometriaBudynku", "końcówkiKabla", "lokalizacjaMufy"]
+not_NULL_errors = ["intersekcjaKabel", "splitterNazwaSpecyfikacja", "typWłasności", "geometriaBudynku", "końcówkiKabla",
+                   "lokalizacjaMufy", "duplikatyGeometrii", "duplikatyNazwy"]
 
 groups = ["FIBER", "INFRASTRUCTURE", "ADDRESS", "BUILDING"]

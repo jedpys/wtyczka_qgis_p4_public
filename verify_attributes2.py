@@ -230,6 +230,7 @@ class VerifyAttributes2:
         for layer_name in self.layer_names:
             self.update_progress_bar("Tworzenie słownika błędów")
             self.ERRORS_DICT.setdefault(f'{layer_name}', {})
+            self.error_features[layer_name] = {'features': [], 'errors': []}
             layer = QgsProject.instance().mapLayersByName(layer_name)[0]
             for feature in layer.getFeatures():
                 self.ERRORS_DICT[layer.name()].setdefault(f'{feature[0]}', {})
@@ -242,7 +243,6 @@ class VerifyAttributes2:
             self.update_progress_bar("Sprawdzanie wartości NULL")
             layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
             layer_name = layer.name()
-            self.error_features[layer_name] = {'features': [], 'errors': []}
             fieldnames = [field.name() for field in layer.fields()]
 
             for attribute_to_check in self.required_NULL_checks.get(layer_to_check):
@@ -494,19 +494,47 @@ class VerifyAttributes2:
                 else:
                     continue
 
+    def check_nazwa_duplicates(self):
+
+        self.progress.setMaximum(len(self.required_nazwa_checks))
+
+        for layer_to_check in self.required_nazwa_checks:
+            layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
+            fieldnames = [field.name() for field in layer.fields()]
+            attribute = self.alias_index(slownik, 'name', fieldnames)
+
+            self.update_progress_bar(f"Sprawdzanie zduplikowanych nazw w warstwie {layer.name()}")
+
+            values_not_NULL = [v for v in (feat[attribute] for feat in layer.getFeatures()) if v]
+            values_not_NULL_set = set(values_not_NULL)
+
+            if len(values_not_NULL) != len(values_not_NULL_set):
+                seen = set()
+                dup = set()
+                for v in values_not_NULL:
+                    if v in seen: dup.add(v)
+                    else: seen.add(v)
+
+                for feat in layer.getFeatures():
+                    if feat[attribute] in dup:
+                        self.ERRORS_DICT[f'{layer.name()}'][f'{feat["fid"]}']['duplikatyNazwy'] = "Duplikat"
+                        self.errors.append(f"Duplikat {feat[attribute]}\n")
+                        self.error_features[layer.name()]['features'].append(feat)
+                        self.error_features[layer.name()]['errors'].append(f"Duplikat {layer.name()} {feat[attribute]}\n")
+
 
     def check_duplicate_geometries(self):
-        for layer_to_check in self.required_typ_wlasnosci_checks:
+        for layer_to_check in self.required_geometry_checks:
             layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
-                
+
             layer_name = layer.name()
-            
+
             if layer_name not in self.error_features:
                 self.error_features[layer_name] = {'features': [], 'errors': []}
             self.progress.setMaximum(layer.featureCount())
-            
+
             geometry_dict = {}
-            
+
             for feature in layer.getFeatures():
                 self.update_progress_bar(f"Sprawdzanie zduplikowanych obiektów w warstwie {layer_name}")
                 geom = feature.geometry()
@@ -514,15 +542,15 @@ class VerifyAttributes2:
                     continue
 
                 geom_wkt = geom.asWkt()
-                
+
                 if geom_wkt in geometry_dict:
                     duplicate_fid = feature["fid"]
                     original_fid = geometry_dict[geom_wkt]["fid"]
-                    
+
                     msg = f"Zduplikowany obiekt - identyczna geometria jak obiekt o FID: {original_fid}"
                     self.ERRORS_DICT[layer_name][str(duplicate_fid)]['duplikatyGeometrii'] = msg
                     error_msg = f"Duplikat geometrii | fid: {duplicate_fid} | Identyczny z fid: {original_fid}\n"
-                    
+
                     self.errors.append(error_msg)
                     self.error_features[layer_name]['features'].append(feature)
                     self.error_features[layer_name]['errors'].append(error_msg)
@@ -553,11 +581,12 @@ class VerifyAttributes2:
 
 
     def add_error_columns(self):
+        self.progress.setMaximum(9)
+        self.progress.setValue(0)
         self.update_progress_bar(f"Dodawanie kolumn na błędy")
 
         for layer_box in self.required_NULL_checks:
             lay = QgsProject.instance().mapLayersByName(layer_box.currentText())[0].name()
-            print("lay", lay)
             layer_name = f"Errors_{lay}"
 
             if len(QgsProject.instance().mapLayersByName(layer_name)) == 0:
@@ -565,11 +594,15 @@ class VerifyAttributes2:
 
             self.add_attribute_field(QgsProject.instance().mapLayersByName(layer_box.currentText())[0], "Wartości NULL")
 
+        self.update_progress_bar(f"Dodawanie kolumn na błędy")
+
         layer_zapas = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0]
         self.add_attribute_field(layer_zapas, "intersekcjaKabel")
+        self.update_progress_bar(f"Dodawanie kolumn na błędy")
 
         layer_mufa = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
         self.add_attribute_field(layer_mufa, "splitterNazwaSpecyfikacja")
+        self.update_progress_bar(f"Dodawanie kolumn na błędy")
 
         for layer_box in self.required_typ_wlasnosci_checks:
             lay = QgsProject.instance().mapLayersByName(layer_box.currentText())[0].name()
@@ -580,19 +613,43 @@ class VerifyAttributes2:
 
             self.add_attribute_field(QgsProject.instance().mapLayersByName(layer_box.currentText())[0], "typWłasności")
 
+        self.update_progress_bar(f"Dodawanie kolumn na błędy")
+
         layer_budynek = QgsProject.instance().mapLayersByName(self.dlg.comboBoxBudynek.currentText())[0]
         self.add_attribute_field(layer_budynek, "geometriaBudynku")
+        self.update_progress_bar(f"Dodawanie kolumn na błędy")
 
         layer_kabel = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
         self.add_attribute_field(layer_kabel, "końcówkiKabla")
+        self.update_progress_bar(f"Dodawanie kolumn na błędy")
 
         layer_mufa = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
         self.add_attribute_field(layer_mufa, "lokalizacjaMufy")
+        self.update_progress_bar(f"Dodawanie kolumn na błędy")
 
-        for layer in QgsProject.instance().mapLayers().values():
-            if any(name.lower() in layer.name().lower() for name in ['zapas', 'kabel', 'mufa', 'punkt', 'szafka', 'studnia', 'wykop', 'linia', 'slup']):
-                self.add_attribute_field(layer, "duplikatyGeometrii")
+        for layer_box in self.required_nazwa_checks:
+            lay = QgsProject.instance().mapLayersByName(layer_box.currentText())[0].name()
+            layer_name = f"Errors_{lay}"
 
+            if len(QgsProject.instance().mapLayersByName(layer_name)) == 0:
+                continue
+
+            self.add_attribute_field(QgsProject.instance().mapLayersByName(layer_box.currentText())[0],
+                                         "duplikatyNazwy")
+
+        self.update_progress_bar(f"Dodawanie kolumn na błędy")
+
+        for layer_box in self.required_geometry_checks:
+            lay = QgsProject.instance().mapLayersByName(layer_box.currentText())[0].name()
+            layer_name = f"Errors_{lay}"
+
+            if len(QgsProject.instance().mapLayersByName(layer_name)) == 0:
+                continue
+
+            self.add_attribute_field(QgsProject.instance().mapLayersByName(layer_box.currentText())[0],
+                                         "duplikatyGeometrii")
+
+        self.update_progress_bar(f"Dodawanie kolumn na błędy")
 
     def error_key_handler(self, layer_key, fid_key, error_key):
         layer_name = f"Errors_{layer_key}"
@@ -631,6 +688,7 @@ class VerifyAttributes2:
                                     layer.startEditing()
                                     layer.changeAttributeValue(feat.id(), field_idx, fid_NULL)
                                     layer.commitChanges()
+
 
     def update_progress_bar(self, message):
         self.progressMessageBar = iface.messageBar().createMessage(f"{message}")
@@ -695,6 +753,14 @@ class VerifyAttributes2:
             self.dlg.comboBoxLinia
         }
 
+        self.required_nazwa_checks = {
+            self.dlg.comboBoxKabel,
+            self.dlg.comboBoxSzafka,
+            self.dlg.comboBoxStudnia,
+            self.dlg.comboBoxPunkt,
+            self.dlg.comboBoxSlup
+        }
+
         self.required_geometry_checks = {
             self.dlg.comboBoxZapas,
             self.dlg.comboBoxKabel,
@@ -707,13 +773,6 @@ class VerifyAttributes2:
             self.dlg.comboBoxSlup
         }
 
-        self.required_nazwa_checks = {
-            self.dlg.comboBoxKabel,
-            self.dlg.comboBoxSzafka,
-            self.dlg.comboBoxStudnia,
-            self.dlg.comboBoxPunkt,
-            self.dlg.comboBoxSlup
-        }
 
         root = QgsProject.instance().layerTreeRoot()
         for group_str in groups:
@@ -737,7 +796,7 @@ class VerifyAttributes2:
         result = self.dlg.exec_()
         if result:
             print("")
-
+            self.progress = QProgressBar()
             self.error_features = {}
             self.create_ERRORS_DICT()
             self.check_for_NULLS(slownik)
@@ -747,7 +806,7 @@ class VerifyAttributes2:
             self.check_budynek()
             self.check_kabel_endpoints()
             self.check_duplicate_geometries()
-
+            self.check_nazwa_duplicates()
             # self.write_results()
 
             self.progress.setMaximum(len(self.error_features))
@@ -792,7 +851,6 @@ class VerifyAttributes2:
                     if len(feature_data['errors']) > 1:
                         attrs.append("Więcej niż 1 uwaga - sprawdź komentarze")
                     else:
-                        # print(f'test {feature_data['errors']}')
                         attrs.append(feature_data['errors'][0])
                     new_feat.setAttributes(attrs)
                     new_feat.setGeometry(feature_data['feature'].geometry())
@@ -878,5 +936,9 @@ class VerifyAttributes2:
             self.add_error_columns()
             self.populate_error_columns()
 
-
+            # '''
             print("koniec")
+            self.progress.setMaximum(1)
+            self.progress.setValue(0)
+            self.update_progress_bar(f"Koniec działania wtyczki")
+            time.sleep(1)
