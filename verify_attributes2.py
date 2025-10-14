@@ -628,7 +628,8 @@ class VerifyAttributes2:
             self.dlg.comboBoxStudnia: ['Studnia'],
             self.dlg.comboBoxWykop: ['Wykop'],
             self.dlg.comboBoxLinia: ['Linia napowietrzna'],
-            self.dlg.comboBoxBudynek: ['Budynek']
+            self.dlg.comboBoxBudynek: ['Budynek'],
+            self.dlg.comboBoxSlup: ['Słup']
         }
 
         for comboBox in layer_patterns:
@@ -642,7 +643,8 @@ class VerifyAttributes2:
             self.dlg.comboBoxSzafka: ['spec_id', 'name', 'owner_type', 'owner', 'street_type', 'street_name', 'number'],
             self.dlg.comboBoxStudnia: ['spec_id', 'owner_type', 'owner', 'street_type', 'street_name', 'number'],
             self.dlg.comboBoxWykop: ['measured_length', 'owner_type', 'owner', 'type'],
-            self.dlg.comboBoxLinia: ['measured_length', 'owner_type', 'owner']
+            self.dlg.comboBoxLinia: ['measured_length', 'owner_type', 'owner'],
+            self.dlg.comboBoxSlup: ['owner_type', 'owner', 'street_type', 'street_name', 'number']
         }
 
         self.required_typ_wlasnosci_checks = {
@@ -652,6 +654,14 @@ class VerifyAttributes2:
             self.dlg.comboBoxStudnia,
             self.dlg.comboBoxWykop,
             self.dlg.comboBoxLinia
+        }
+
+        self.required_nazwa_checks = {
+            self.dlg.comboBoxKabel,
+            self.dlg.comboBoxSzafka,
+            self.dlg.comboBoxStudnia,
+            self.dlg.comboBoxPunkt,
+            self.dlg.comboBoxSlup
         }
 
         root = QgsProject.instance().layerTreeRoot()
