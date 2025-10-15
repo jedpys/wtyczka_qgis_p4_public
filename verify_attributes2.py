@@ -30,7 +30,7 @@ from qgis.core import (QgsProject, Qgis, QgsSpatialIndex, QgsGeometry, QgsWkbTyp
                        QgsSimpleMarkerSymbolLayer, QgsSimpleLineSymbolLayer,
                        QgsSimpleFillSymbolLayer, QgsPalLayerSettings, QgsTextFormat,
                        QgsVectorLayerSimpleLabeling, QgsTextBufferSettings, QgsLabeling,
-                       QgsTextBufferSettings, QgsLayerTreeLayer)
+                       QgsTextBufferSettings, QgsLayerTreeLayer, QgsVectorDataProvider, QgsFeatureRequest)
 from qgis.utils import iface
 import time
 # Initialize Qt resources from file resources.py
@@ -697,6 +697,32 @@ class VerifyAttributes2:
         iface.messageBar().clearWidgets()
 
 
+    def delete_empty_error_columns(self):
+        layers = [layer for layer in QgsProject.instance().mapLayers().values() if "Error" in layer.name()]
+        errors = not_NULL_errors
+        errors.append("Wartości NULL")
+
+        self.progress.setMaximum(len(errors))
+
+        for layer in layers:
+            self.update_progress_bar(f"Usuwanie pustych kolumn na błędy")
+            for column in errors:
+                idx = layer.fields().indexOf(column)
+                if idx != -1:
+                    all_null = True
+                    features =  layer.getFeatures()
+                    for feat in features:
+                        feat = feat[idx]
+                        if feat:
+                            all_null = False
+                            break
+
+                    if all_null:
+                        dp = layer.dataProvider()
+                        dp.deleteAttributes([idx])
+                        layer.updateFields()
+
+
     def run(self):
         """Run method that performs all the real work"""
         from qgis.core import QgsSingleSymbolRenderer, QgsSymbol, \
@@ -796,6 +822,7 @@ class VerifyAttributes2:
         if result:
             print("")
             self.progress = QProgressBar()
+            # '''
             self.error_features = {}
             self.create_ERRORS_DICT()
             self.check_for_NULLS(slownik)
@@ -934,10 +961,10 @@ class VerifyAttributes2:
 
             self.add_error_columns()
             self.populate_error_columns()
-
-            # '''
-            print("koniec")
+            self.delete_empty_error_columns()
             self.progress.setMaximum(1)
+            
             self.progress.setValue(0)
             self.update_progress_bar(f"Koniec działania wtyczki")
             time.sleep(1)
+            print("koniec")
