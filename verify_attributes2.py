@@ -79,12 +79,13 @@ class VerifyAttributes2:
         self.ERRORS_DICT = {}
         self.required_NULL_checks = {}
         self.required_typ_wlasnosci_checks = {}
+        self.required_geometry_checks = {}
+        self.required_nazwa_checks = {}
         self.layer_names = []
         self.progressMessageBar = iface.messageBar().createMessage("")
         self.progress = QProgressBar()
         self.progress.setMaximum(10)
         self.progress.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        # self.progressMessageBar = iface.messageBar().createMessage("Doing something boring...")
 
     # noinspection PyMethodMayBeStatic
     def tr(self, message):
@@ -204,16 +205,6 @@ class VerifyAttributes2:
         self.dlg.lineEdit.setText(filename)
 
 
-    def geometry(self, fieldnames, data, latitude="LATITUDE", longitude="LONGITUDE"):
-        lat = fieldnames.index(latitude)
-        lon = fieldnames.index(longitude)
-        empty_geom = []
-
-        for point in data:
-            if str(point[lat]) == "" or str(point[lon]) == "":
-                empty_geom.append(point)
-
-
     def alias_index(self, dict, attribute, fieldnames):
         aliases = dict.get(attribute)
         fieldnames = [field.casefold() for field in fieldnames]
@@ -236,7 +227,7 @@ class VerifyAttributes2:
                 self.ERRORS_DICT[layer.name()].setdefault(f'{feature[0]}', {})
 
 
-    def check_for_NULLS(self, slownik):
+    def check_for_NULLS(self):
         self.progress.setMaximum(len(self.required_NULL_checks))
 
         for layer_to_check in self.required_NULL_checks:
@@ -493,6 +484,7 @@ class VerifyAttributes2:
                     self.error_features[layer_kabel.name()]['errors'].append(msg_endpoints)
                 else:
                     continue
+
 
     def check_nazwa_duplicates(self):
 
@@ -825,7 +817,7 @@ class VerifyAttributes2:
             # '''
             self.error_features = {}
             self.create_ERRORS_DICT()
-            self.check_for_NULLS(slownik)
+            self.check_for_NULLS()
             self.check_zapas_intersects_kabel()
             self.check_mufa()
             self.check_typ_wlasnosci()
@@ -963,7 +955,7 @@ class VerifyAttributes2:
             self.populate_error_columns()
             self.delete_empty_error_columns()
             self.progress.setMaximum(1)
-            
+
             self.progress.setValue(0)
             self.update_progress_bar(f"Koniec działania wtyczki")
             time.sleep(1)
