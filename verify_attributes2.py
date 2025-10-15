@@ -528,7 +528,7 @@ class VerifyAttributes2:
             layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
 
             layer_name = layer.name()
-
+            self.update_progress_bar(f"Sprawdzanie zduplikowanych obiektów w warstwie {layer_name}")
             if layer_name not in self.error_features:
                 self.error_features[layer_name] = {'features': [], 'errors': []}
             self.progress.setMaximum(layer.featureCount())
@@ -536,7 +536,6 @@ class VerifyAttributes2:
             geometry_dict = {}
 
             for feature in layer.getFeatures():
-                self.update_progress_bar(f"Sprawdzanie zduplikowanych obiektów w warstwie {layer_name}")
                 geom = feature.geometry()
                 if not geom or geom.isEmpty():
                     continue
