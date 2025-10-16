@@ -21,18 +21,18 @@
  *                                                                         *
  ***************************************************************************/
 """
+from qgis.utils import iface
 from qgis.PyQt.QtCore import *
 from qgis.PyQt.QtCore import QVariant
-from qgis.PyQt.QtGui import QIcon
-from qgis.PyQt.QtWidgets import QAction, QFileDialog, QApplication, QProgressBar
-from qgis.core import (QgsProject, Qgis, QgsSpatialIndex, QgsGeometry, QgsWkbTypes,
-                       QgsDxfExport, QgsCoordinateReferenceSystem, QgsVectorLayer,
+from qgis.PyQt.QtGui import QIcon, QColor
+from qgis.PyQt.QtWidgets import QAction, QFileDialog, QProgressBar
+from qgis.core import (QgsProject, Qgis, QgsGeometry, QgsWkbTypes, QgsVectorLayer,
                        QgsField, QgsFeature, QgsSingleSymbolRenderer, QgsSymbol,
                        QgsSimpleMarkerSymbolLayer, QgsSimpleLineSymbolLayer,
                        QgsSimpleFillSymbolLayer, QgsPalLayerSettings, QgsTextFormat,
                        QgsVectorLayerSimpleLabeling, QgsTextBufferSettings, QgsLabeling,
-                       QgsTextBufferSettings, QgsLayerTreeLayer, QgsVectorDataProvider, QgsFeatureRequest)
-from qgis.utils import iface
+                       QgsTextBufferSettings, QgsLayerTreeLayer)
+
 import time
 # Initialize Qt resources from file resources.py
 from .resources import *
@@ -78,7 +78,7 @@ class VerifyAttributes2:
         self.first_start = None
         self.errors = []
         self.ERRORS_DICT = {}
-        # mapping original layer name -> filtered memory layer (NoSWID)
+
         self.filtered_layers = {}
         self.required_NULL_checks = {}
         self.required_typ_wlasnosci_checks = {}
@@ -819,15 +819,133 @@ class VerifyAttributes2:
                         layer.updateFields()
 
 
-    def run(self):
-        """Run method that performs all the real work"""
-        from qgis.core import QgsSingleSymbolRenderer, QgsSymbol, \
-            QgsSimpleLineSymbolLayer, QgsSimpleFillSymbolLayer, QgsPalLayerSettings, \
-            QgsTextFormat, QgsVectorLayerSimpleLabeling, QgsVectorLayer, QgsField, QgsFeature, \
-            QgsLabeling
-        from qgis.PyQt.QtCore import QVariant
-        from qgis.PyQt.QtGui import QColor
+    def create_error_layers(self):
+        self.progress.setMaximum(len(self.error_features))
+        for layer_name, error_data in self.error_features.items():
+            self.update_progress_bar(f"Tworzenie warstwy {layer_name} z błędami")
+            if not error_data['features']:
+                continue
 
+            source_layer = QgsProject.instance().mapLayersByName(layer_name)[0]
+
+            geom_type = {
+                QgsWkbTypes.PointGeometry: 'Point',
+                QgsWkbTypes.LineGeometry: 'LineString',
+                QgsWkbTypes.PolygonGeometry: 'Polygon'
+            }.get(source_layer.geometryType(), 'Point')
+
+            error_layer = QgsVectorLayer(
+                f'{geom_type}?crs={source_layer.crs().authid()}',
+                f'Errors_{layer_name}',
+                'memory'
+            )
+
+            error_layer.dataProvider().addAttributes(source_layer.fields())
+            error_layer.dataProvider().addAttributes([QgsField("error_description", QVariant.String)])
+            error_layer.updateFields()
+
+            new_features = []
+            unique_features = {}
+
+            for feature, error in zip(error_data['features'], error_data['errors']):
+                feature_id = feature.id()
+                if feature_id not in unique_features:
+                    unique_features[feature_id] = {
+                        'feature': feature,
+                        'errors': []
+                    }
+                unique_features[feature_id]['errors'].append(error)
+
+            for feature_data in unique_features.values():
+                new_feat = QgsFeature(error_layer.fields())
+                attrs = feature_data['feature'].attributes()
+                if len(feature_data['errors']) > 1:
+                    attrs.append("Więcej niż 1 uwaga - sprawdź komentarze")
+                else:
+                    attrs.append(feature_data['errors'][0])
+                new_feat.setAttributes(attrs)
+                new_feat.setGeometry(feature_data['feature'].geometry())
+                new_features.append(new_feat)
+
+            error_layer.dataProvider().addFeatures(new_features)
+
+            if error_layer.geometryType() == QgsWkbTypes.PointGeometry:
+                symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.PointGeometry)
+                symbol_layer = QgsSimpleMarkerSymbolLayer()
+                symbol_layer.setStrokeColor(QColor(255, 0, 0, 255))
+                symbol_layer.setFillColor(QColor(0, 0, 0, 0))
+                symbol_layer.setSize(3)
+                symbol_layer.setStrokeWidth(3)
+                symbol.changeSymbolLayer(0, symbol_layer)
+            elif error_layer.geometryType() == QgsWkbTypes.LineGeometry:
+                symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.LineGeometry)
+                symbol_layer = QgsSimpleLineSymbolLayer()
+                symbol_layer.setColor(QColor(255, 0, 0))
+                symbol_layer.setWidth(2)
+                symbol.changeSymbolLayer(0, symbol_layer)
+            else:
+                symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.PolygonGeometry)
+                symbol_layer = QgsSimpleFillSymbolLayer()
+                symbol_layer.setColor(QColor(255, 0, 0, 50))
+                symbol_layer.setStrokeColor(QColor(255, 0, 0))
+                symbol_layer.setStrokeWidth(2)
+                symbol.changeSymbolLayer(0, symbol_layer)
+
+            renderer = QgsSingleSymbolRenderer(symbol)
+            error_layer.setRenderer(renderer)
+
+            label_settings = QgsPalLayerSettings()
+            text_format = QgsTextFormat()
+
+            # Set up text color and size
+            text_format.setColor(QColor(255, 0, 0))
+            text_format.setSize(10)
+
+            # Add white buffer around text
+            text_buffer = QgsTextBufferSettings()
+            text_buffer.setEnabled(True)
+            text_buffer.setSize(0.8)  # Thin buffer
+            text_buffer.setColor(QColor(255, 255, 255))  # White color
+            text_format.setBuffer(text_buffer)
+
+            label_settings.setFormat(text_format)
+            label_settings.fieldName = "error_description"
+            label_settings.enabled = True
+
+            if error_layer.geometryType() == QgsWkbTypes.LineGeometry:
+                label_settings.placement = QgsPalLayerSettings.Line
+                line_settings = label_settings.lineSettings()
+                line_settings.setPlacementFlags(QgsLabeling.LinePlacementFlag.OnLine)
+                label_settings.setLineSettings(line_settings)
+
+            error_layer.setLabeling(QgsVectorLayerSimpleLabeling(label_settings))
+            error_layer.setLabelsEnabled(True)
+
+            root = QgsProject.instance().layerTreeRoot()
+
+            QgsProject.instance().addMapLayer(error_layer, False)
+
+            def find_and_insert_layer(node, source_id, error_layer):
+                if isinstance(node, QgsLayerTreeLayer):
+                    if node.layer().id() == source_id:
+                        parent = node.parent()
+                        children = parent.children()
+                        index = children.index(node)
+                        parent.insertLayer(index + 1, error_layer)
+                        return True
+                else:
+                    for child in node.children():
+                        if find_and_insert_layer(child, source_id, error_layer):
+                            return True
+                return False
+
+            if not find_and_insert_layer(root, source_layer.id(), error_layer):
+                root.addLayer(error_layer)
+
+            error_layer.triggerRepaint()
+
+
+    def run(self):
         if self.first_start == True:
             self.first_start = False
             self.dlg = VerifyAttributes2Dialog()
@@ -930,130 +1048,8 @@ class VerifyAttributes2:
             self.check_duplicate_geometries()
             self.check_nazwa_duplicates()
 
-            self.progress.setMaximum(len(self.error_features))
-            for layer_name, error_data in self.error_features.items():
-                self.update_progress_bar(f"Tworzenie warstwy {layer_name} z błędami")
-                if not error_data['features']:
-                    continue
-
-                source_layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-
-                geom_type = {
-                    QgsWkbTypes.PointGeometry: 'Point',
-                    QgsWkbTypes.LineGeometry: 'LineString',
-                    QgsWkbTypes.PolygonGeometry: 'Polygon'
-                }.get(source_layer.geometryType(), 'Point')
-
-                error_layer = QgsVectorLayer(
-                    f'{geom_type}?crs={source_layer.crs().authid()}',
-                    f'Errors_{layer_name}',
-                    'memory'
-                )
-
-                error_layer.dataProvider().addAttributes(source_layer.fields())
-                error_layer.dataProvider().addAttributes([QgsField("error_description", QVariant.String)])
-                error_layer.updateFields()
-
-                new_features = []
-                unique_features = {}
-
-                for feature, error in zip(error_data['features'], error_data['errors']):
-                    feature_id = feature.id()
-                    if feature_id not in unique_features:
-                        unique_features[feature_id] = {
-                            'feature': feature,
-                            'errors': []
-                        }
-                    unique_features[feature_id]['errors'].append(error)
-
-                for feature_data in unique_features.values():
-                    new_feat = QgsFeature(error_layer.fields())
-                    attrs = feature_data['feature'].attributes()
-                    if len(feature_data['errors']) > 1:
-                        attrs.append("Więcej niż 1 uwaga - sprawdź komentarze")
-                    else:
-                        attrs.append(feature_data['errors'][0])
-                    new_feat.setAttributes(attrs)
-                    new_feat.setGeometry(feature_data['feature'].geometry())
-                    new_features.append(new_feat)
-
-                error_layer.dataProvider().addFeatures(new_features)
-
-                if error_layer.geometryType() == QgsWkbTypes.PointGeometry:
-                    symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.PointGeometry)
-                    symbol_layer = QgsSimpleMarkerSymbolLayer()
-                    symbol_layer.setStrokeColor(QColor(255, 0, 0, 255))
-                    symbol_layer.setFillColor(QColor(0, 0, 0, 0))
-                    symbol_layer.setSize(3)
-                    symbol_layer.setStrokeWidth(3)
-                    symbol.changeSymbolLayer(0, symbol_layer)
-                elif error_layer.geometryType() == QgsWkbTypes.LineGeometry:
-                    symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.LineGeometry)
-                    symbol_layer = QgsSimpleLineSymbolLayer()
-                    symbol_layer.setColor(QColor(255, 0, 0))
-                    symbol_layer.setWidth(2)
-                    symbol.changeSymbolLayer(0, symbol_layer)
-                else:
-                    symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.PolygonGeometry)
-                    symbol_layer = QgsSimpleFillSymbolLayer()
-                    symbol_layer.setColor(QColor(255, 0, 0, 50))
-                    symbol_layer.setStrokeColor(QColor(255, 0, 0))
-                    symbol_layer.setStrokeWidth(2)
-                    symbol.changeSymbolLayer(0, symbol_layer)
-
-                renderer = QgsSingleSymbolRenderer(symbol)
-                error_layer.setRenderer(renderer)
-
-                label_settings = QgsPalLayerSettings()
-                text_format = QgsTextFormat()
-
-                # Set up text color and size
-                text_format.setColor(QColor(255, 0, 0))
-                text_format.setSize(10)
-
-                # Add white buffer around text
-                text_buffer = QgsTextBufferSettings()
-                text_buffer.setEnabled(True)
-                text_buffer.setSize(0.8)  # Thin buffer
-                text_buffer.setColor(QColor(255, 255, 255))  # White color
-                text_format.setBuffer(text_buffer)
-
-                label_settings.setFormat(text_format)
-                label_settings.fieldName = "error_description"
-                label_settings.enabled = True
-
-                if error_layer.geometryType() == QgsWkbTypes.LineGeometry:
-                    label_settings.placement = QgsPalLayerSettings.Line
-                    line_settings = label_settings.lineSettings()
-                    line_settings.setPlacementFlags(QgsLabeling.LinePlacementFlag.OnLine)
-                    label_settings.setLineSettings(line_settings)
-
-                error_layer.setLabeling(QgsVectorLayerSimpleLabeling(label_settings))
-                error_layer.setLabelsEnabled(True)
-
-                root = QgsProject.instance().layerTreeRoot()
-
-                QgsProject.instance().addMapLayer(error_layer, False)
-
-                def find_and_insert_layer(node, source_id, error_layer):
-                    if isinstance(node, QgsLayerTreeLayer):
-                        if node.layer().id() == source_id:
-                            parent = node.parent()
-                            children = parent.children()
-                            index = children.index(node)
-                            parent.insertLayer(index + 1, error_layer)
-                            return True
-                    else:
-                        for child in node.children():
-                            if find_and_insert_layer(child, source_id, error_layer):
-                                return True
-                    return False
-
-                if not find_and_insert_layer(root, source_layer.id(), error_layer):
-                    root.addLayer(error_layer)
-
-                error_layer.triggerRepaint()
-
+            # Tworzenie warstw błędów zawarto w osobnej metodzie
+            self.create_error_layers()
             self.add_error_columns()
             self.populate_error_columns()
             self.delete_empty_error_columns()
