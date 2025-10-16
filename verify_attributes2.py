@@ -22,6 +22,7 @@
  ***************************************************************************/
 """
 from qgis.PyQt.QtCore import *
+from qgis.PyQt.QtCore import QVariant
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction, QFileDialog, QApplication, QProgressBar
 from qgis.core import (QgsProject, Qgis, QgsSpatialIndex, QgsGeometry, QgsWkbTypes,
@@ -77,6 +78,8 @@ class VerifyAttributes2:
         self.first_start = None
         self.errors = []
         self.ERRORS_DICT = {}
+        # mapping original layer name -> filtered memory layer (NoSWID)
+        self.filtered_layers = {}
         self.required_NULL_checks = {}
         self.required_typ_wlasnosci_checks = {}
         self.required_geometry_checks = {}
@@ -186,7 +189,6 @@ class VerifyAttributes2:
             callback=self.run,
             parent=self.iface.mainWindow())
 
-        # will be set False in run()
         self.first_start = True
 
 
@@ -216,53 +218,101 @@ class VerifyAttributes2:
 
 
     def create_ERRORS_DICT(self):
-        self.progress.setMaximum(len(self.layer_names))
+        self.progress.setMaximum(len(self.filtered_layers))
+
+        for source_layer_name, filtered_layer in self.filtered_layers.items():
+            self.update_progress_bar("Tworzenie słownika błędów")
+            self.ERRORS_DICT.setdefault(source_layer_name, {})
+            self.error_features[source_layer_name] = {'features': [], 'errors': []}
+            for feature in filtered_layer.getFeatures():
+                fid = feature['fid'] if 'fid' in feature.fields().names() else feature.id()
+                self.ERRORS_DICT[source_layer_name].setdefault(f'{fid}', {})
+
+
+    def create_filtered_layers(self):
+        self.filtered_layers = {}
 
         for layer_name in self.layer_names:
-            self.update_progress_bar("Tworzenie słownika błędów")
-            self.ERRORS_DICT.setdefault(f'{layer_name}', {})
-            self.error_features[layer_name] = {'features': [], 'errors': []}
-            layer = QgsProject.instance().mapLayersByName(layer_name)[0]
-            for feature in layer.getFeatures():
-                self.ERRORS_DICT[layer.name()].setdefault(f'{feature[0]}', {})
+            try:
+                source = QgsProject.instance().mapLayersByName(layer_name)[0]
+            except Exception:
+                continue
+
+            sw_id_idx = None
+            for idx, field in enumerate(source.fields()):
+                if 'sw_id' in field.name().lower():
+                    sw_id_idx = idx
+                    break
+
+            if sw_id_idx is None:
+                continue
+
+            geom_type = {
+                QgsWkbTypes.PointGeometry: 'Point',
+                QgsWkbTypes.LineGeometry: 'LineString',
+                QgsWkbTypes.PolygonGeometry: 'Polygon'
+            }.get(source.geometryType(), 'Point')
+
+            mem = QgsVectorLayer(f"{geom_type}?crs={source.crs().authid()}", f"NoSWID_{layer_name}", 'memory')
+            mem.dataProvider().addAttributes(source.fields())
+            mem.updateFields()
+
+            feats = []
+            for feat in source.getFeatures():
+                if not feat[sw_id_idx]:
+                    newf = QgsFeature(mem.fields())
+                    newf.setAttributes(feat.attributes())
+                    newf.setGeometry(feat.geometry())
+                    feats.append(newf)
+
+            if feats:
+                mem.dataProvider().addFeatures(feats)
+                QgsProject.instance().addMapLayer(mem, False)
+                self.filtered_layers[layer_name] = mem
 
 
     def check_for_NULLS(self):
         self.progress.setMaximum(len(self.required_NULL_checks))
-
         for layer_to_check in self.required_NULL_checks:
             self.update_progress_bar("Sprawdzanie wartości NULL")
-            layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
-            layer_name = layer.name()
-            fieldnames = [field.name() for field in layer.fields()]
+            source_layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
+            filtered_layer = self.filtered_layers.get(source_layer.name())
+            if not filtered_layer:
+                continue
+
+            layer_name = source_layer.name()
+            fieldnames = [field.name() for field in filtered_layer.fields()]
 
             for attribute_to_check in self.required_NULL_checks.get(layer_to_check):
                 attribute = self.alias_index(slownik, attribute_to_check, fieldnames)
-                if not attribute:
+                if attribute is None:
                     msg_dopasowanie = f"Brak dopasowania: {attribute_to_check}  |  {fieldnames}\n"
                     self.errors.append(msg_dopasowanie)
-
                 else:
-                    for feature in layer.getFeatures():
+                    for feature in filtered_layer.getFeatures():
                         if not feature[attribute]:
-                            self.ERRORS_DICT[f'{layer.name()}'][f'{feature[0]}'][f'{fieldnames[attribute]}'] = 'NULL'
-                            msg_null = f"NULL in: |  {layer.name()}  |  {attribute_to_check}  | fid: {feature[0]}\n"
+                            fid = feature['fid'] if 'fid' in feature.fields().names() else feature.id()
+                            self.ERRORS_DICT[layer_name][f'{fid}'][f'{fieldnames[attribute]}'] = 'NULL'
+                            msg_null = f"NULL in: |  {layer_name}  |  {attribute_to_check}  | fid: {fid}\n"
                             self.errors.append(msg_null)
                             self.error_features[layer_name]['features'].append(feature)
                             self.error_features[layer_name]['errors'].append(msg_null)
 
 
     def check_zapas_intersects_kabel(self):
-        layer_zapas = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0]
-        layer_kabel = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
-        layer_name = layer_zapas.name()
+        source_zapas = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0]
+        source_kabel = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
 
-        if layer_name not in self.error_features:
-            self.error_features[layer_name] = {'features': [], 'errors': []}
+        layer_zapas = self.filtered_layers.get(source_zapas.name())
+        if not layer_zapas:
+            return
 
-        geom_kable = [feature.geometry() for feature in layer_kabel.getFeatures()
+        original_zapas_name = source_zapas.name()
+        if original_zapas_name not in self.error_features:
+            self.error_features[original_zapas_name] = {'features': [], 'errors': []}
+
+        geom_kable = [feature.geometry() for feature in source_kabel.getFeatures()
                       if feature.geometry() and not feature.geometry().isEmpty()]
-
         geom_kable = QgsGeometry.collectGeometry(geom_kable)
 
         self.progress.setMaximum(layer_zapas.featureCount())
@@ -271,27 +321,36 @@ class VerifyAttributes2:
             self.update_progress_bar("Sprawdzanie, czy zapas jest na kablu")
             geom = zapas.geometry()
 
+            fid = zapas['fid'] if 'fid' in zapas.fields().names() else zapas.id()
+
             if not geom:
-                msg_zapas_not_geom = f"Brak geometrii dla zapasu  {zapas["fid"]}\n"
-                self.ERRORS_DICT[f'{layer_zapas.name()}'][f'{zapas["fid"]}'][
+                msg_zapas_not_geom = f"Brak geometrii dla zapasu  {fid}\n"
+                self.ERRORS_DICT[original_zapas_name][f'{fid}'][
                     'intersekcjaKabel'] = 'Brak geometrii zapasu'
                 self.errors.append(msg_zapas_not_geom)
-                self.error_features[layer_name]['features'].append(zapas)
-                self.error_features[layer_name]['errors'].append(msg_zapas_not_geom)
+                self.error_features[original_zapas_name]['features'].append(zapas)
+                self.error_features[original_zapas_name]['errors'].append(msg_zapas_not_geom)
                 continue
+
             if not geom.intersects(geom_kable):
-                msg_doesnt_intersect = f"Zapas nie jest na kablu  | fid: {zapas["fid"]}\n"
-                self.ERRORS_DICT[f'{layer_zapas.name()}'][f'{zapas["fid"]}'][
+                msg_doesnt_intersect = f"Zapas nie jest na kablu  | fid: {fid}\n"
+                self.ERRORS_DICT[original_zapas_name][f'{fid}'][
                     'intersekcjaKabel'] = 'Zapas nie jest na kablu'
                 self.errors.append(msg_doesnt_intersect)
-                self.error_features[layer_name]['features'].append(zapas)
-                self.error_features[layer_name]['errors'].append(msg_doesnt_intersect)
+                self.error_features[original_zapas_name]['features'].append(zapas)
+                self.error_features[original_zapas_name]['errors'].append(msg_doesnt_intersect)
             else:
                 pass
 
 
     def check_mufa(self):
-        layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
+        source_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
+        layer = self.filtered_layers.get(source_layer.name())
+        if not layer:
+            return
+
+        original_layer_name = source_layer.name()
+
         fieldnames = [field.name().casefold() for field in layer.fields()]
         specyfikacja = []
         nazwa = []
@@ -327,11 +386,11 @@ class VerifyAttributes2:
                 if (new_list[0] is 'NULL' and new_list[1] is not 'NULL') or (
                         new_list[0] is not 'NULL' and new_list[1] is 'NULL'):
                     msg = 'Pola Splitter[x]Specyfikacja i Splitter[x]Nazwa o tym samym numerze x muszą być oba uzupełnione lub oba puste'
-                    self.ERRORS_DICT[f'{layer.name()}'][f'{feature["fid"]}']['splitterNazwaSpecyfikacja'] = msg
+                    self.ERRORS_DICT[f'{original_layer_name}'][f'{feature["fid"]}']['splitterNazwaSpecyfikacja'] = msg
                     msg_splitter = f"Błąd wartości specyfikacji i nazwy splittera  |  {new_list}  |  {feature["fid"]}\n"
                     self.errors.append(msg_splitter)
 
-        mufa_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
+        mufa_layer = layer
         slup_layer = None
         for layer in QgsProject.instance().mapLayers().values():
             if 'slup' in layer.name().lower():
@@ -365,9 +424,9 @@ class VerifyAttributes2:
             if location:
                 if location not in valid_locations:
                     msg = f"Lokalizacja mufy ({location}) nie odpowiada żadnemu ID słupa/studni/szafki"
-                    self.ERRORS_DICT[f'{mufa_layer.name()}'][f'{feature["fid"]}']['lokalizacjaMufy'] = msg
+                    self.ERRORS_DICT[f'{original_layer_name}'][f'{feature["fid"]}']['lokalizacjaMufy'] = msg
                     msg_location = f"Błąd lokalizacji mufy  | fid: {feature['fid']}  |  {location}\n"
-                    layer_name = mufa_layer.name()
+                    layer_name = original_layer_name
                     if layer_name not in self.error_features:
                         self.error_features[layer_name] = {'features': [], 'errors': []}
                     self.error_features[layer_name]['features'].append(feature)
@@ -384,10 +443,10 @@ class VerifyAttributes2:
                                 print(mufa_geom, obj.geometry(), distance)
                                 if distance > 15:
                                     msg = f"Mufa ({feature['fid']}) jest dalej niż 15m od obiektu ({location}): {distance:.3f}m"
-                                    self.ERRORS_DICT[f'{mufa_layer.name()}'][f'{feature["fid"]}'][
+                                    self.ERRORS_DICT[f'{original_layer_name}'][f'{feature["fid"]}'][
                                         'lokalizacjaMufy'] = msg
                                     msg_location = f"Błąd odległości mufy  | fid: {feature['fid']}  |  {location}\n"
-                                    layer_name = mufa_layer.name()
+                                    layer_name = original_layer_name
                                     if layer_name not in self.error_features:
                                         self.error_features[layer_name] = {'features': [], 'errors': []}
                                     self.error_features[layer_name]['features'].append(feature)
@@ -403,26 +462,36 @@ class VerifyAttributes2:
         self.progress.setMaximum(len(self.required_typ_wlasnosci_checks))
 
         for layer_to_check in self.required_typ_wlasnosci_checks:
-            layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
+            source_layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
+            layer = self.filtered_layers.get(source_layer.name())
+            if not layer:
+                continue
+
+            original_layer_name = source_layer.name()
             fieldnames = [field.name() for field in layer.fields()]
 
             owner_type = self.alias_index(slownik, 'owner_type', fieldnames)
             owner = self.alias_index(slownik, 'owner', fieldnames)
 
-            self.update_progress_bar(f"Sprawdzanie typu własności i właściciela w warstwie {layer.name()}")
+            self.update_progress_bar(f"Sprawdzanie typu własności i właściciela w warstwie {original_layer_name}")
 
             for feature in layer.getFeatures():
                 if (feature[owner_type] == 'Własna - P4' and feature[owner] != 'P4') or (
                         feature[owner_type] == 'PŚO' and feature[owner] != 'PŚO'):
                     msg = f"Niezgodność typu własności ({feature[owner_type]}) i właściciela ({feature[owner]}).\n"
-                    self.ERRORS_DICT[f'{layer.name()}'][f'{feature["fid"]}']['typWłasności'] = msg
-                    self.error_features[layer.name()]['features'].append(feature)
-                    self.error_features[layer.name()]['errors'].append(msg)
+                    self.ERRORS_DICT[f'{original_layer_name}'][f'{feature["fid"]}']['typWłasności'] = msg
+                    self.error_features[original_layer_name]['features'].append(feature)
+                    self.error_features[original_layer_name]['errors'].append(msg)
                     self.errors.append(msg)
 
 
     def check_budynek(self):
-        layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxBudynek.currentText())[0]
+        source_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxBudynek.currentText())[0]
+        layer = self.filtered_layers.get(source_layer.name())
+        if not layer:
+            return
+
+        original_layer_name = source_layer.name()
 
         self.progress.setMaximum(layer.featureCount())
 
@@ -435,55 +504,83 @@ class VerifyAttributes2:
                 geom = feature.geometry().asPolyline()
                 if geom[0] != geom[len(geom) - 1]:
                     msg_budynek_geom = f"Polilinia budynku nie zamyka się: Punkt początkowy {geom[0]}, Punkt końcowy: {geom[len(geom) - 1]}\n"
-                    self.ERRORS_DICT[f'{layer.name()}'][f'{feature["fid"]}']['geometriaBudynku'] = msg_budynek_geom
+                    self.ERRORS_DICT[f'{original_layer_name}'][f'{feature["fid"]}']['geometriaBudynku'] = msg_budynek_geom
                     self.errors.append(msg_budynek_geom)
-                    self.error_features[layer.name()]['features'].append(feature)
-                    self.error_features[layer.name()]['errors'].append(msg_budynek_geom)
+                    self.error_features[original_layer_name]['features'].append(feature)
+                    self.error_features[original_layer_name]['errors'].append(msg_budynek_geom)
 
 
             else:
                 msg_budynek_unknown_geom = ("Nieprzewidziany typ geometrii.\n")
-                self.ERRORS_DICT[f'{layer.name()}'][f'{feature["fid"]}']['geometriaBudynku'] = msg_budynek_unknown_geom
+                self.ERRORS_DICT[f'{original_layer_name}'][f'{feature["fid"]}']['geometriaBudynku'] = msg_budynek_unknown_geom
                 self.errors.append(msg_budynek_unknown_geom)
-                self.error_features[layer.name()]['features'].append(feature)
-                self.error_features[layer.name()]['errors'].append(msg_budynek_unknown_geom)
+                self.error_features[original_layer_name]['features'].append(feature)
+                self.error_features[original_layer_name]['errors'].append(msg_budynek_unknown_geom)
 
 
     def check_kabel_endpoints(self):
-        layer_mufa = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
-        layer_szafka = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSzafka.currentText())[0]
-        layer_kabel = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
-        layer_name = layer_kabel.name()
+        source_mufa = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
+        source_szafka = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSzafka.currentText())[0]
+        source_kabel = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
 
-        if layer_name not in self.error_features:
-            self.error_features[layer_name] = {'features': [], 'errors': []}
+        layer_mufa = source_mufa
+        layer_szafka = source_szafka
+        layer_kabel = self.filtered_layers.get(source_kabel.name())
 
-        geom_mufa = [feature.geometry() for feature in layer_mufa.getFeatures()]
-        geom_szafka = [feature.geometry() for feature in layer_szafka.getFeatures()]
-        correct_endpoints = []
+        if not layer_kabel:
+            return
 
-        for mufa in geom_mufa:
-            correct_endpoints.append(mufa.get())
+        original_kabel_name = source_kabel.name()
+        if original_kabel_name not in self.error_features:
+            self.error_features[original_kabel_name] = {'features': [], 'errors': []}
 
-        for szafka in geom_szafka:
-            correct_endpoints.append(szafka.get())
+        correct_endpoints = set()
+        for feat in layer_mufa.getFeatures():
+            geom = feat.geometry()
+            if not geom or geom.isEmpty():
+                continue
+            try:
+                pt = geom.asPoint()
+            except Exception:
+                continue
+            correct_endpoints.add((round(pt.x(), 6), round(pt.y(), 6)))
+
+        for feat in layer_szafka.getFeatures():
+            geom = feat.geometry()
+            if not geom or geom.isEmpty():
+                continue
+            try:
+                pt = geom.asPoint()
+            except Exception:
+                continue
+            correct_endpoints.add((round(pt.x(), 6), round(pt.y(), 6)))
 
         self.progress.setMaximum(layer_kabel.featureCount())
 
         for kabel in layer_kabel.getFeatures():
             self.update_progress_bar(f"Sprawdzanie końcówek kabla")
             geom_kabel = kabel.geometry()
-            for part in geom_kabel.get():
-                start = part[0]
-                end = part[-1]
-                if start not in correct_endpoints or end not in correct_endpoints:
-                    msg_endpoints = f"Brak mufy/szafki na końcówce kabla."
-                    self.ERRORS_DICT[f'{layer_name}'][f'{kabel["fid"]}']['końcówkiKabla'] = msg_endpoints
-                    self.errors.append(msg_endpoints + f" | fid: {kabel["fid"]}\n")
-                    self.error_features[layer_kabel.name()]['features'].append(kabel)
-                    self.error_features[layer_kabel.name()]['errors'].append(msg_endpoints)
-                else:
+            if not geom_kabel or geom_kabel.isEmpty():
+                continue
+
+            if geom_kabel.isMultipart():
+                parts = geom_kabel.asMultiPolyline()
+            else:
+                parts = [geom_kabel.asPolyline()]
+
+            for part in parts:
+                if not part:
                     continue
+                start_pt = part[0]
+                end_pt = part[-1]
+                start_t = (round(start_pt.x(), 6), round(start_pt.y(), 6))
+                end_t = (round(end_pt.x(), 6), round(end_pt.y(), 6))
+                if start_t not in correct_endpoints or end_t not in correct_endpoints:
+                    msg_endpoints = f"Brak mufy/szafki na końcówce kabla."
+                    self.ERRORS_DICT[f'{original_kabel_name}'][f'{kabel["fid"]}']['końcówkiKabla'] = msg_endpoints
+                    self.errors.append(msg_endpoints + f" | fid: {kabel['fid']}\n")
+                    self.error_features[original_kabel_name]['features'].append(kabel)
+                    self.error_features[original_kabel_name]['errors'].append(msg_endpoints)
 
 
     def check_nazwa_duplicates(self):
@@ -491,11 +588,15 @@ class VerifyAttributes2:
         self.progress.setMaximum(len(self.required_nazwa_checks))
 
         for layer_to_check in self.required_nazwa_checks:
-            layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
+            source_layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
+            layer = self.filtered_layers.get(source_layer.name())
+            if not layer:
+                continue
+            original_layer_name = source_layer.name()
             fieldnames = [field.name() for field in layer.fields()]
             attribute = self.alias_index(slownik, 'name', fieldnames)
 
-            self.update_progress_bar(f"Sprawdzanie zduplikowanych nazw w warstwie {layer.name()}")
+            self.update_progress_bar(f"Sprawdzanie zduplikowanych nazw w warstwie {original_layer_name}")
 
             values_not_NULL = [v for v in (feat[attribute] for feat in layer.getFeatures()) if v]
             values_not_NULL_set = set(values_not_NULL)
@@ -509,17 +610,20 @@ class VerifyAttributes2:
 
                 for feat in layer.getFeatures():
                     if feat[attribute] in dup:
-                        self.ERRORS_DICT[f'{layer.name()}'][f'{feat["fid"]}']['duplikatyNazwy'] = "Duplikat"
+                        self.ERRORS_DICT[f'{original_layer_name}'][f'{feat["fid"]}']['duplikatyNazwy'] = "Duplikat"
                         self.errors.append(f"Duplikat {feat[attribute]}\n")
-                        self.error_features[layer.name()]['features'].append(feat)
-                        self.error_features[layer.name()]['errors'].append(f"Duplikat {layer.name()} {feat[attribute]}\n")
+                        self.error_features[original_layer_name]['features'].append(feat)
+                        self.error_features[original_layer_name]['errors'].append(f"Duplikat {original_layer_name} {feat[attribute]}\n")
 
 
     def check_duplicate_geometries(self):
         for layer_to_check in self.required_geometry_checks:
-            layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
+            source_layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
+            layer = self.filtered_layers.get(source_layer.name())
+            if not layer:
+                continue
 
-            layer_name = layer.name()
+            layer_name = source_layer.name()
             self.update_progress_bar(f"Sprawdzanie zduplikowanych obiektów w warstwie {layer_name}")
             if layer_name not in self.error_features:
                 self.error_features[layer_name] = {'features': [], 'errors': []}
@@ -814,8 +918,8 @@ class VerifyAttributes2:
         if result:
             print("")
             self.progress = QProgressBar()
-            # '''
             self.error_features = {}
+            self.create_filtered_layers()
             self.create_ERRORS_DICT()
             self.check_for_NULLS()
             self.check_zapas_intersects_kabel()
@@ -825,7 +929,6 @@ class VerifyAttributes2:
             self.check_kabel_endpoints()
             self.check_duplicate_geometries()
             self.check_nazwa_duplicates()
-            # self.write_results()
 
             self.progress.setMaximum(len(self.error_features))
             for layer_name, error_data in self.error_features.items():
