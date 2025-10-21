@@ -6,7 +6,7 @@ dodawać do słownika wraz z ich powstawaniem.
 '''
 
 slownik = {
-    'length': ['lenght', 'LENGTH', 'długość', 'DŁUGOŚĆ' 'dlugosc', 'DLUGOSC'],
+    'length': ['length', 'LENGTH', 'długość', 'DŁUGOŚĆ' 'dlugosc', 'DLUGOSC'],
     'location': ['location', 'LOCATION', 'lokalizacja', 'LOKALIZACJA', 'Lokalizacja'],
     'spec_id': ['spec_id', 'specyfikacja', 'SPEC_ID', 'SPECYFIKACJA', 'Specyfikacja'],
     'route lenght': ['route lenght', 'zmierzona długość instalacyjna', 'ROUTE LENGHT', 'ZMIERZONA DŁUGOŚĆ INSTALACYJNA',

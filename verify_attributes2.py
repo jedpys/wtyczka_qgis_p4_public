@@ -281,20 +281,19 @@ class VerifyAttributes2:
                 continue
 
             layer_name = source_layer.name()
-            # fieldnames = [field.name() for field in filtered_layer.fields()]
-            fieldnames = [field.alias() for field in filtered_layer.fields()]
+            fieldnames = [field.name() for field in filtered_layer.fields()]
+            fieldnames_alias = [field.alias() for field in filtered_layer.fields()]
 
             for attribute_to_check in self.required_NULL_checks.get(layer_to_check):
                 attribute = self.alias_index(slownik, attribute_to_check, fieldnames)
                 if attribute is None:
-                    msg_dopasowanie = f"Brak dopasowania: {attribute_to_check}  |  {fieldnames}\n"
+                    msg_dopasowanie = f"Brak dopasowania: {attribute_to_check}  |  {fieldnames_alias}  |  {layer_name}\n"
                     self.errors.append(msg_dopasowanie)
                 else:
                     for feature in filtered_layer.getFeatures():
                         if not feature[attribute]:
                             fid = feature['fid'] if 'fid' in feature.fields().names() else feature.id()
-                            self.ERRORS_DICT[layer_name][f'{fid}'][f'{fieldnames[attribute]}'] = 'NULL'
-                            # self.ERRORS_DICT[layer_name][f'{fid}'][f'{filtered_layer.attributeAlias[attribute]}'] = 'NULL'
+                            self.ERRORS_DICT[layer_name][f'{fid}'][f'{fieldnames_alias[attribute]}'] = 'NULL'
                             msg_null = f"NULL in: |  {layer_name}  |  {attribute_to_check}  | fid: {fid}\n"
                             self.errors.append(msg_null)
                             self.error_features[layer_name]['features'].append(feature)
@@ -401,6 +400,7 @@ class VerifyAttributes2:
 
         studnia_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxStudnia.currentText())[0]
         szafka_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSzafka.currentText())[0]
+        # slup_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSlup.currentText())[0]
 
         if not slup_layer:
             self.errors.append("Nie znaleziono warstwy słupów\n")
@@ -1055,8 +1055,11 @@ class VerifyAttributes2:
             self.add_error_columns()
             self.populate_error_columns()
             self.delete_empty_error_columns()
-            self.progress.setMaximum(1)
+            self.write_results()
 
+            print(QgsProject.instance().mapLayersByName(self.dlg.comboBoxSlup.currentText())[0])
+
+            self.progress.setMaximum(1)
             self.progress.setValue(0)
             self.update_progress_bar(f"Koniec działania wtyczki")
             time.sleep(1)
