@@ -408,14 +408,14 @@ class VerifyAttributes2:
 
         valid_locations = set()
         for feature in slup_layer.getFeatures():
-            if feature['id']:
-                valid_locations.add(str(feature['id']))
+            if feature['fid']:
+                valid_locations.add(str(feature['fid']))
         for feature in studnia_layer.getFeatures():
-            if feature['id']:
-                valid_locations.add(str(feature['id']))
+            if feature['fid']:
+                valid_locations.add(str(feature['fid']))
         for feature in szafka_layer.getFeatures():
-            if feature['id']:
-                valid_locations.add(str(feature['id']))
+            if feature['fid']:
+                valid_locations.add(str(feature['fid']))
 
         fieldnames = [field.name().casefold() for field in mufa_layer.fields()]
         location_idx = self.alias_index(slownik, 'location', fieldnames)
@@ -1056,8 +1056,6 @@ class VerifyAttributes2:
             self.populate_error_columns()
             self.delete_empty_error_columns()
             self.write_results()
-
-            print(QgsProject.instance().mapLayersByName(self.dlg.comboBoxSlup.currentText())[0])
 
             self.progress.setMaximum(1)
             self.progress.setValue(0)
