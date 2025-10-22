@@ -394,13 +394,13 @@ class VerifyAttributes2:
         mufa_layer = layer
         slup_layer = None
         for layer in QgsProject.instance().mapLayers().values():
-            if 'slup' in layer.name().lower():
+            if 'słup' in layer.name().lower():
                 slup_layer = layer
                 break
 
         studnia_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxStudnia.currentText())[0]
         szafka_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSzafka.currentText())[0]
-        # slup_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSlup.currentText())[0]
+        slup_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSlup.currentText())[0]
 
         if not slup_layer:
             self.errors.append("Nie znaleziono warstwy słupów\n")
