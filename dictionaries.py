@@ -7,7 +7,7 @@ dodawać do słownika wraz z ich powstawaniem.
 
 slownik = {
     'length': ['length', 'LENGTH', 'długość', 'DŁUGOŚĆ' 'dlugosc', 'DLUGOSC'],
-    'location': ['location', 'LOCATION', 'lokalizacja', 'LOKALIZACJA', 'Lokalizacja'],
+    'location': ['location', 'LOCATION', 'lokalizacja', 'LOKALIZACJA', 'Lokalizacja', 'fkh_structure'],
     'spec_id': ['spec_id', 'specyfikacja', 'SPEC_ID', 'SPECYFIKACJA', 'Specyfikacja'],
     'route lenght': ['route lenght', 'zmierzona długość instalacyjna', 'ROUTE LENGHT', 'ZMIERZONA DŁUGOŚĆ INSTALACYJNA',
                      'zmierzona dlugosc instalacyjna', 'ZMIERZONA DLUGOSC INSTALACYJNA'],
@@ -147,4 +147,5 @@ Usuwa kolumny na błędy, do któych nie wpisano żadnego błędu (są tam same 
 '''
 for box in layer_patterns:
 automatyczne wybranie warstw
+
 '''
