@@ -182,7 +182,7 @@ class VerifyAttributes2:
     def initGui(self):
         """Create the menu entries and toolbar icons inside the QGIS GUI."""
 
-        icon_path = ':/plugins/verify_attributes2/icon.png'
+        icon_path = f'{self.plugin_dir}/ikona.svg'
         self.add_action(
             icon_path,
             text=self.tr(u'Verify Attributes 2'),
