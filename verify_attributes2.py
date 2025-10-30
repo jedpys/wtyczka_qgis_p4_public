@@ -230,6 +230,12 @@ class VerifyAttributes2:
 
 
     def create_filtered_layers(self):
+        """Utwórz warstwy pamięciowe zawierające:
+        - obiekty bez sw_id (NULL/puste/"NULL"), ORAZ
+        - obiekty, w których is_updated == True.
+
+        Jeśli w warstwie nie ma ani pola sw_id, ani pola is_updated, warstwa jest pomijana.
+        """
         self.filtered_layers = {}
 
         for layer_name in self.layer_names:
@@ -238,13 +244,20 @@ class VerifyAttributes2:
             except Exception:
                 continue
 
+            # Znajdź indeksy pól (case-insensitive)
             sw_id_idx = None
+            is_updated_idx = None
             for idx, field in enumerate(source.fields()):
-                if 'sw_id' in field.name().lower():
+                fname = field.name().lower()
+                if sw_id_idx is None and 'sw_id' in fname:
                     sw_id_idx = idx
+                if is_updated_idx is None and 'is_updated' in fname:
+                    is_updated_idx = idx
+                if sw_id_idx is not None and is_updated_idx is not None:
                     break
 
-            if sw_id_idx is None:
+            # Jeśli brak obu pól, pomiń warstwę
+            if sw_id_idx is None and is_updated_idx is None:
                 continue
 
             geom_type = {
@@ -257,9 +270,29 @@ class VerifyAttributes2:
             mem.dataProvider().addAttributes(source.fields())
             mem.updateFields()
 
+            def is_truthy_updated(val):
+                if isinstance(val, bool):
+                    return val
+                if isinstance(val, (int, float)):
+                    return val != 0
+                if isinstance(val, str):
+                    return val.strip().lower() in ('1', 'true', 't', 'yes', 'y')
+                return bool(val)
+
             feats = []
             for feat in source.getFeatures():
-                if not feat[sw_id_idx]:
+                # warunek 1: brak sw_id (NULL/puste/"NULL")
+                missing_sw = False
+                if sw_id_idx is not None:
+                    sw_val = feat[sw_id_idx]
+                    missing_sw = (sw_val is None) or (str(sw_val).strip() == '') or (str(sw_val).strip().upper() == 'NULL')
+
+                # warunek 2: is_updated == True
+                updated = False
+                if is_updated_idx is not None:
+                    updated = is_truthy_updated(feat[is_updated_idx])
+
+                if missing_sw or updated:
                     newf = QgsFeature(mem.fields())
                     newf.setAttributes(feat.attributes())
                     newf.setGeometry(feat.geometry())
@@ -269,6 +302,7 @@ class VerifyAttributes2:
                 mem.dataProvider().addFeatures(feats)
                 QgsProject.instance().addMapLayer(mem, False)
                 self.filtered_layers[layer_name] = mem
+
 
 
     def check_for_NULLS(self):
