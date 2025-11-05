@@ -9,15 +9,15 @@ slownik = {
     'length': ['length', 'LENGTH', 'długość', 'DŁUGOŚĆ' 'dlugosc', 'DLUGOSC'],
     'location': ['location', 'LOCATION', 'lokalizacja', 'LOKALIZACJA', 'Lokalizacja', 'fkh_structure'],
     'spec_id': ['spec_id', 'specyfikacja', 'SPEC_ID', 'SPECYFIKACJA', 'Specyfikacja'],
-    'route lenght': ['route lenght', 'zmierzona długość instalacyjna', 'ROUTE LENGHT', 'ZMIERZONA DŁUGOŚĆ INSTALACYJNA',
+    'route_lenght': ['route lenght', 'zmierzona długość instalacyjna', 'ROUTE LENGHT', 'ZMIERZONA DŁUGOŚĆ INSTALACYJNA',
                      'zmierzona dlugosc instalacyjna', 'ZMIERZONA DLUGOSC INSTALACYJNA'],
     'owner_type': ['owner_type', 'typ własności', 'OWNER_TYPE', 'TYP WŁASNOŚCI', 'typ wlasnosci', 'TYP WLASNOSCI',
                    'Typ własności', 'typ_własności', 'upc_ownership_type'],
     'owner': ['owner', 'właściciel', 'OWNER', 'WŁAŚCICIEL', 'wlasciciel', 'WLASCICIEL', 'Właściciel', 'upc_owner'],
     'name': ['name', 'nazwa', 'NAME', 'NAZWA', 'Nazwa', 'catv_pole_tag'],
     'street_type': ['street_type', 'typ ulicy', 'STREET_TYPE', 'TYP ULICY'],
-    'street_name': ['street_name', 'nazwa ulicy', 'STREET_NAME', 'NAZWA ULICY'],
-    'number': ['number', 'numer', 'NUMBER', 'NUMER', 'street_number'],
+    'street_name': ['street_name', 'nazwa ulicy', 'STREET_NAME', 'NAZWA ULICY', 'fk_address'],
+    'number': ['number', 'numer', 'NUMBER', 'NUMER', 'street_number', 'parcel_numbers'],
     'measured_length': ['measured_length', 'zmierzona długość', 'MEASURED_LENGTH', 'ZMIERZONA DŁUGOŚĆ',
                         'zmierzona dlugosc', 'ZMIERZONA DLUGOSC'],
     'type': ['type', 'typ wykopu', 'TYPE', 'TYP WYKOPU']
@@ -147,5 +147,14 @@ Usuwa kolumny na błędy, do któych nie wpisano żadnego błędu (są tam same 
 '''
 for box in layer_patterns:
 automatyczne wybranie warstw
+'''
 
+'''
+create_error_layers
+Tworzy warstwy wirtualne na podstawie zebranych błędów i ustawia im style i etykiety
+'''
+
+'''
+find_and_insert_layer
+Wstawia warstwę bezpośrednio pod warstwę źródłową w drzewie warstw
 '''
