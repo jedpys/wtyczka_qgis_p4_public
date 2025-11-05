@@ -230,7 +230,7 @@ class VerifyAttributes2:
 
 
     def create_filtered_layers(self):
-        """Utwórz warstwy pamięciowe zawierające:
+        """Tworzy warstwy pamięciowe zawierające:
         - obiekty bez sw_id (NULL/puste/"NULL"), ORAZ
         - obiekty, w których is_updated == True.
 
@@ -276,7 +276,7 @@ class VerifyAttributes2:
                 if isinstance(val, (int, float)):
                     return val != 0
                 if isinstance(val, str):
-                    return val.strip().lower() in ('1', 'true', 't', 'yes', 'y')
+                    return val.strip().lower() in ('1', 'true', 'yes')
                 return bool(val)
 
             feats = []
@@ -1009,14 +1009,14 @@ class VerifyAttributes2:
 
         self.required_NULL_checks = {
             self.dlg.comboBoxZapas: ['length', 'location'],
-            self.dlg.comboBoxKabel: ['spec_id', 'route lenght', 'owner_type', 'owner'],
+            self.dlg.comboBoxKabel: ['spec_id', 'route_lenght', 'owner_type', 'owner'],
             self.dlg.comboBoxMufa: ['location', 'spec_id', 'owner_type', 'owner'],
             self.dlg.comboBoxPunkt: ['spec_id'],
-            self.dlg.comboBoxSzafka: ['spec_id', 'name', 'owner_type', 'owner', 'street_type', 'street_name', 'number'],
-            self.dlg.comboBoxStudnia: ['spec_id', 'owner_type', 'owner', 'street_type', 'street_name', 'number'],
+            self.dlg.comboBoxSzafka: ['spec_id', 'name', 'owner_type', 'owner', 'street_name'],
+            self.dlg.comboBoxStudnia: ['spec_id', 'owner_type', 'owner', 'street_name'],
             self.dlg.comboBoxWykop: ['measured_length', 'owner_type', 'owner', 'type'],
             self.dlg.comboBoxLinia: ['measured_length', 'owner_type', 'owner'],
-            self.dlg.comboBoxSlup: ['owner_type', 'owner', 'street_type', 'street_name', 'number']
+            self.dlg.comboBoxSlup: ['owner_type', 'owner', 'street_name']
         }
 
         self.required_typ_wlasnosci_checks = {
