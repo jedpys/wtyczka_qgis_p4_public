@@ -1009,7 +1009,7 @@ class VerifyAttributes2:
 
         self.required_NULL_checks = {
             self.dlg.comboBoxZapas: ['length', 'location'],
-            self.dlg.comboBoxKabel: ['spec_id', 'route_lenght', 'owner_type', 'owner'],
+            self.dlg.comboBoxKabel: ['spec_id', 'route_length', 'owner_type', 'owner'],
             self.dlg.comboBoxMufa: ['location', 'spec_id', 'owner_type', 'owner'],
             self.dlg.comboBoxPunkt: ['spec_id'],
             self.dlg.comboBoxSzafka: ['spec_id', 'name', 'owner_type', 'owner', 'street_name'],
