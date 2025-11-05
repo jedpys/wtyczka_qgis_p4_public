@@ -9,7 +9,7 @@ slownik = {
     'length': ['length', 'LENGTH', 'długość', 'DŁUGOŚĆ' 'dlugosc', 'DLUGOSC'],
     'location': ['location', 'LOCATION', 'lokalizacja', 'LOKALIZACJA', 'Lokalizacja', 'fkh_structure'],
     'spec_id': ['spec_id', 'specyfikacja', 'SPEC_ID', 'SPECYFIKACJA', 'Specyfikacja'],
-    'route_lenght': ['route lenght', 'zmierzona długość instalacyjna', 'ROUTE LENGHT', 'ZMIERZONA DŁUGOŚĆ INSTALACYJNA',
+    'route_length': ['route_length', 'zmierzona długość instalacyjna', 'ROUTE_LENGTH', 'ZMIERZONA DŁUGOŚĆ INSTALACYJNA',
                      'zmierzona dlugosc instalacyjna', 'ZMIERZONA DLUGOSC INSTALACYJNA'],
     'owner_type': ['owner_type', 'typ własności', 'OWNER_TYPE', 'TYP WŁASNOŚCI', 'typ wlasnosci', 'TYP WLASNOSCI',
                    'Typ własności', 'typ_własności', 'upc_ownership_type'],
@@ -156,4 +156,5 @@ Tworzy warstwy wirtualne na podstawie zebranych błędów i ustawia im style i e
 find_and_insert_layer
 Wstawia warstwę bezpośrednio pod warstwę źródłową w drzewie warstw
 '''
+
 
