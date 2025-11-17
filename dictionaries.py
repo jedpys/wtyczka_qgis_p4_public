@@ -14,7 +14,7 @@ slownik = {
     'owner_type': ['owner_type', 'typ własności', 'OWNER_TYPE', 'TYP WŁASNOŚCI', 'typ wlasnosci', 'TYP WLASNOSCI',
                    'Typ własności', 'typ_własności', 'upc_ownership_type'],
     'owner': ['owner', 'właściciel', 'OWNER', 'WŁAŚCICIEL', 'wlasciciel', 'WLASCICIEL', 'Właściciel', 'upc_owner'],
-    'name': ['name', 'nazwa', 'NAME', 'NAZWA', 'Nazwa', 'catv_pole_tag'],
+    'name': ['name', 'nazwa', 'NAME', 'NAZWA', 'Nazwa', 'catv_pole_tag', 'label'],
     'street_name': ['street_name', 'nazwa ulicy', 'STREET_NAME', 'NAZWA ULICY', 'fk_address'],
     'measured_length': ['measured_length', 'zmierzona długość', 'MEASURED_LENGTH', 'ZMIERZONA DŁUGOŚĆ',
                         'zmierzona dlugosc', 'ZMIERZONA DLUGOSC'],
@@ -156,5 +156,4 @@ Tworzy warstwy wirtualne na podstawie zebranych błędów i ustawia im style i e
 find_and_insert_layer
 Wstawia warstwę bezpośrednio pod warstwę źródłową w drzewie warstw
 '''
-
 
