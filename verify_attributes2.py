@@ -650,9 +650,11 @@ class VerifyAttributes2:
         source_mufa = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
         source_szafka = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSzafka.currentText())[0]
         source_kabel = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
+        source_punkt_dostepowy = QgsProject.instance().mapLayersByName(self.dlg.comboBoxPunktDostepowy.currentText())[0]
 
         layer_mufa = source_mufa
         layer_szafka = source_szafka
+        layer_punkt_dostepowy = source_punkt_dostepowy
         layer_kabel = self.filtered_layers.get(source_kabel.name())
 
         if not layer_kabel:
@@ -673,7 +675,19 @@ class VerifyAttributes2:
                 continue
             correct_endpoints.add((round(pt.x(), 6), round(pt.y(), 6)))
 
+
         for feat in layer_szafka.getFeatures():
+            geom = feat.geometry()
+            if not geom or geom.isEmpty():
+                continue
+            try:
+                pt = geom.asPoint()
+            except Exception:
+                continue
+            correct_endpoints.add((round(pt.x(), 6), round(pt.y(), 6)))
+
+
+        for feat in layer_punkt_dostepowy.getFeatures():
             geom = feat.geometry()
             if not geom or geom.isEmpty():
                 continue
@@ -1098,7 +1112,8 @@ class VerifyAttributes2:
             self.dlg.comboBoxWykop: ['Wykop'],
             self.dlg.comboBoxLinia: ['Linia napowietrzna'],
             self.dlg.comboBoxBudynek: ['Budynek'],
-            self.dlg.comboBoxSlup: ['Słup']
+            self.dlg.comboBoxSlup: ['Słup'],
+            self.dlg.comboBoxPunktDostepowy: ['Punkt dostępowy']
         }
 
         for comboBox in layer_patterns:
@@ -1186,7 +1201,7 @@ class VerifyAttributes2:
             self.add_error_columns()
             self.populate_error_columns()
             self.delete_empty_error_columns()
-            self.write_results()
+            # self.write_results()
 
             self.progress.setMaximum(1)
             self.progress.setValue(0)
