@@ -666,22 +666,27 @@ class VerifyAttributes2:
 
             self.update_progress_bar(f"Sprawdzanie zduplikowanych nazw w warstwie {original_layer_name}")
 
-            values_not_NULL = [v for v in (feat[attribute] for feat in layer.getFeatures()) if v]
-            values_not_NULL_set = set(values_not_NULL)
+            name_dict = {}
 
-            if len(values_not_NULL) != len(values_not_NULL_set):
-                seen = set()
-                dup = set()
-                for v in values_not_NULL:
-                    if v in seen: dup.add(v)
-                    else: seen.add(v)
+            for feature in layer.getFeatures():
+                name = feature[attribute]
+                if not name:
+                    continue
 
-                for feat in layer.getFeatures():
-                    if feat[attribute] in dup:
-                        self.ERRORS_DICT[f'{original_layer_name}'][f'{feat["fid"]}']['duplikatyNazwy'] = "Duplikat"
-                        self.errors.append(f"Duplikat {feat[attribute]}\n")
-                        self.error_features[original_layer_name]['features'].append(feat)
-                        self.error_features[original_layer_name]['errors'].append(f"Duplikat {original_layer_name} {feat[attribute]}\n")
+                if name in name_dict:
+                    duplicate_fid = feature["fid"]
+                    original_fid = name_dict[name]["fid"]
+
+                    msg = f"Zduplikowana nazwa obiektu - identyczna jak obiekt o FID: {original_fid}"
+                    self.ERRORS_DICT[original_layer_name][str(duplicate_fid)]['duplikatyNazwy'] = msg
+                    error_msg = f"Duplikat nazwy | fid: {duplicate_fid} | Identyczny z fid: {original_fid}\n"
+
+                    self.errors.append(error_msg)
+                    self.error_features[original_layer_name]['features'].append(feature)
+                    self.error_features[original_layer_name]['errors'].append(error_msg)
+
+                else:
+                    name_dict[name] = {"fid": feature["fid"]}
 
 
     def check_duplicate_geometries(self):
