@@ -208,13 +208,13 @@ class VerifyAttributes2:
 
 
     def alias_index(self, dict, attribute, fieldnames):
-        aliases = dict.get(attribute)
-        fieldnames = [field.casefold() for field in fieldnames]
+        aliases = dict.get(attribute, [])
+        lowered = [f.casefold() for f in fieldnames]
         for alias in aliases:
-            if alias in fieldnames:
-                return fieldnames.index(alias)
-            else:
-                pass
+            a = alias.casefold()
+            if a in lowered:
+                return lowered.index(a)
+        return None
 
 
     def create_ERRORS_DICT(self):
@@ -425,10 +425,51 @@ class VerifyAttributes2:
                     'geom': s.geometry()
                 }
 
+            studnia_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxStudnia.currentText())[0]
+            szafka_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSzafka.currentText())[0]
+            slup_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSlup.currentText())[0]
+
+            def name_index(lay):
+                fns = [f.name() for f in lay.fields()]
+                return self.alias_index(slownik, 'name', fns)
+
+            slup_name_idx = name_index(slup_layer)
+            studnia_name_idx = name_index(studnia_layer)
+            szafka_name_idx = name_index(szafka_layer)
+
+            def find_geom(layer, key, name_idx):
+                key_s = str(key).strip()
+                fns = [f.name() for f in layer.fields()]
+                has_fid = 'fid' in [n.lower() for n in fns]
+                id_idx = None
+                for i, n in enumerate(fns):
+                    if n.lower() in ('id', 'objectid', 'ogc_fid'):
+                        id_idx = i
+                        break
+                for obj in layer.getFeatures():
+                    try:
+                        if has_fid and str(obj['fid']) == key_s:
+                            return obj.geometry()
+                    except Exception:
+                        pass
+                    if id_idx is not None:
+                        try:
+                            if str(obj.attributes()[id_idx]) == key_s:
+                                return obj.geometry()
+                        except Exception:
+                            pass
+                    if name_idx is not None:
+                        try:
+                            if str(obj.attributes()[name_idx]).strip() == key_s:
+                                return obj.geometry()
+                        except Exception:
+                            pass
+                return None
+
             for feature in mufa_layer.getFeatures():
                 self.update_progress_bar("Sprawdzanie lokalizacji mufy ")
+                fid = feature['fid'] if 'fid' in feature.fields().names() else feature.id()
                 if location_idx is None:
-                    fid = feature['fid'] if 'fid' in feature.fields().names() else feature.id()
                     msg = "Brak pola lokalizacji w warstwie mufy"
                     self.ERRORS_DICT[f'{original_layer_name}'][f'{fid}']['lokalizacjaMufy'] = msg
                     self.errors.append(f"{msg} | fid: {fid}\n")
@@ -437,15 +478,14 @@ class VerifyAttributes2:
                     self.error_features[original_layer_name]['errors'].append(msg)
                     continue
 
-                loc_val = feature.attributes()[location_idx]
-                if not loc_val and loc_val != 0:
-                    continue  
-
-                loc_key = str(loc_val)
-                if loc_key not in struct_map:
-                    msg = f"Lokalizacja mufy ({loc_key}) nie istnieje w v_structures"
-                    self.ERRORS_DICT[f'{original_layer_name}'][f'{feature["fid"]}']['lokalizacjaMufy'] = msg
-                    msg_location = f"Błąd lokalizacji mufy  | fid: {feature["fid"]}  |  {loc_key}\n"
+                loc_key = feature.attributes()[location_idx]
+                if loc_key is None or str(loc_key).strip() == '':
+                    continue
+                loc_key_s = str(loc_key).strip()
+                if loc_key_s not in struct_map:
+                    msg = f"Lokalizacja mufy ({loc_key_s}) nie istnieje w v_structures"
+                    self.ERRORS_DICT[f'{original_layer_name}'][f'{fid}']['lokalizacjaMufy'] = msg
+                    msg_location = f"Błąd lokalizacji mufy  | fid: {fid}  |  {loc_key_s}\n"
                     self.error_features.setdefault(original_layer_name, {'features': [], 'errors': []})
                     self.error_features[original_layer_name]['features'].append(feature)
                     self.error_features[original_layer_name]['errors'].append(msg_location)
@@ -453,17 +493,37 @@ class VerifyAttributes2:
                     continue
 
                 mufa_geom = feature.geometry()
-                tgt = struct_map[loc_key]
-                tgt_geom = tgt['geom']
-                tgt_name = tgt['name']
+                tgt = struct_map[loc_key_s]
+                tgt_name_full = str(tgt['name']) if tgt.get('name') is not None else loc_key_s
+                tgt_geom = tgt.get('geom')
+
+                # wyszykanie geometrii w warswtach studnia/szafka/słup (na podstawie nazwy w nawiasie)
+                obj_type = None
+                base_key = tgt_name_full
+                if '(' in tgt_name_full and ')' in tgt_name_full and tgt_name_full.rfind('(') < tgt_name_full.rfind(')'):
+                    obj_type = tgt_name_full[tgt_name_full.rfind('(')+1:tgt_name_full.rfind(')')].strip().lower()
+                    base_key = tgt_name_full[:tgt_name_full.rfind('(')].strip()
+
+                if obj_type:
+                    if 'studnia' in obj_type:
+                        g = find_geom(studnia_layer, base_key, studnia_name_idx)
+                        if g: tgt_geom = g
+                    elif 'szafka' in obj_type:
+                        g = find_geom(szafka_layer, base_key, szafka_name_idx)
+                        if g: tgt_geom = g
+                    elif 'słup' in obj_type or 'slup' in obj_type:
+                        g = find_geom(slup_layer, base_key, slup_name_idx)
+                        if g: tgt_geom = g
+
                 if not mufa_geom or mufa_geom.isEmpty() or not tgt_geom or tgt_geom.isEmpty():
                     continue
 
-                distance = mufa_geom.distance(tgt_geom) / 100  
+                distance = mufa_geom.distance(tgt_geom)
                 if distance > 15:
-                    msg = f"Mufa ({feature["fid"]}) jest dalej niż 15m od obiektu '{tgt_name}' ({loc_key}): {distance:.3f}m"
-                    self.ERRORS_DICT[f'{original_layer_name}'][f'{feature["fid"]}']['lokalizacjaMufy'] = msg
-                    msg_location = f"Błąd odległości mufy  | fid: {feature["fid"]}  |  '{tgt_name}' ({loc_key})\n"
+                    disp_name = base_key if obj_type else tgt_name_full
+                    msg = f"Mufa ({fid}) jest dalej niż 15m od obiektu '{disp_name}': {distance:.3f}m"
+                    self.ERRORS_DICT[f'{original_layer_name}'][f'{fid}']['lokalizacjaMufy'] = msg
+                    msg_location = f"Błąd odległości mufy  | fid: {fid}  |  '{disp_name}'\n"
                     self.error_features.setdefault(original_layer_name, {'features': [], 'errors': []})
                     self.error_features[original_layer_name]['features'].append(feature)
                     self.error_features[original_layer_name]['errors'].append(msg_location)
@@ -510,7 +570,7 @@ class VerifyAttributes2:
                         for check_layer in [slup_layer, studnia_layer, szafka_layer]:
                             for obj in check_layer.getFeatures():
                                 if str(obj['id']) == str(location):
-                                    distance = mufa_geom.distance(obj.geometry()) / 100
+                                    distance = mufa_geom.distance(obj.geometry())
                                     if distance > 15:
                                         msg = f"Mufa ({feature["fid"]}) jest dalej niż 15m od obiektu ({location}): {distance:.3f}m"
                                         self.ERRORS_DICT[f'{original_layer_name}'][f'{feature["fid"]}']['lokalizacjaMufy'] = msg
