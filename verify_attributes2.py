@@ -328,7 +328,7 @@ class VerifyAttributes2:
                         if not feature[attribute]:
                             fid = feature['fid'] if 'fid' in feature.fields().names() else feature.id()
                             self.ERRORS_DICT[layer_name][f'{fid}'][f'{fieldnames_alias[attribute]}'] = 'NULL'
-                            msg_null = f"NULL in: |  {layer_name}  |  {attribute_to_check}  | fid: {fid}\n"
+                            msg_null = f"NULL {attribute_to_check}  |  {layer_name}  |  fid: {fid}\n"
                             self.errors.append(msg_null)
                             self.error_features[layer_name]['features'].append(feature)
                             self.error_features[layer_name]['errors'].append(msg_null)
@@ -359,18 +359,16 @@ class VerifyAttributes2:
             fid = zapas['fid'] if 'fid' in zapas.fields().names() else zapas.id()
 
             if not geom:
-                msg_zapas_not_geom = f"Brak geometrii dla zapasu  {fid}\n"
-                self.ERRORS_DICT[original_zapas_name][f'{fid}'][
-                    'intersekcjaKabel'] = 'Brak geometrii zapasu'
+                msg_zapas_not_geom = f"Brak geometrii  |  {layer_zapas.name()}  |  {fid}\n"
+                self.ERRORS_DICT[original_zapas_name][f'{fid}']['intersekcjaKabel'] = 'Brak geometrii zapasu'
                 self.errors.append(msg_zapas_not_geom)
                 self.error_features[original_zapas_name]['features'].append(zapas)
                 self.error_features[original_zapas_name]['errors'].append(msg_zapas_not_geom)
                 continue
 
             if not geom.intersects(geom_kable):
-                msg_doesnt_intersect = f"Zapas nie jest na kablu  | fid: {fid}\n"
-                self.ERRORS_DICT[original_zapas_name][f'{fid}'][
-                    'intersekcjaKabel'] = 'Zapas nie jest na kablu'
+                msg_doesnt_intersect = f"Nie jest na kablu  |  {layer_zapas.name()}  |  fid: {fid}\n"
+                self.ERRORS_DICT[original_zapas_name][f'{fid}']['intersekcjaKabel'] = 'Zapas nie jest na kablu'
                 self.errors.append(msg_doesnt_intersect)
                 self.error_features[original_zapas_name]['features'].append(zapas)
                 self.error_features[original_zapas_name]['errors'].append(msg_doesnt_intersect)
@@ -470,9 +468,9 @@ class VerifyAttributes2:
                 self.update_progress_bar("Sprawdzanie lokalizacji mufy ")
                 fid = feature['fid'] if 'fid' in feature.fields().names() else feature.id()
                 if location_idx is None:
-                    msg = "Brak pola lokalizacji w warstwie mufy"
+                    msg = "Brak pola lokalizacji"
                     self.ERRORS_DICT[f'{original_layer_name}'][f'{fid}']['lokalizacjaMufy'] = msg
-                    self.errors.append(f"{msg} | fid: {fid}\n")
+                    self.errors.append(f"{msg}  |  {original_layer_name}  | fid: {fid}\n")
                     self.error_features.setdefault(original_layer_name, {'features': [], 'errors': []})
                     self.error_features[original_layer_name]['features'].append(feature)
                     self.error_features[original_layer_name]['errors'].append(msg)
@@ -485,7 +483,7 @@ class VerifyAttributes2:
                 if loc_key_s not in struct_map:
                     msg = f"Lokalizacja mufy ({loc_key_s}) nie istnieje w v_structures"
                     self.ERRORS_DICT[f'{original_layer_name}'][f'{fid}']['lokalizacjaMufy'] = msg
-                    msg_location = f"Błąd lokalizacji mufy  | fid: {fid}  |  {loc_key_s}\n"
+                    msg_location = f"Błąd lokalizacji {loc_key_s}  | {original_layer_name}  |  fid: {fid}\n"
                     self.error_features.setdefault(original_layer_name, {'features': [], 'errors': []})
                     self.error_features[original_layer_name]['features'].append(feature)
                     self.error_features[original_layer_name]['errors'].append(msg_location)
@@ -523,7 +521,7 @@ class VerifyAttributes2:
                     disp_name = base_key if obj_type else tgt_name_full
                     msg = f"Mufa ({fid}) jest dalej niż 15m od obiektu '{disp_name}': {distance:.3f}m"
                     self.ERRORS_DICT[f'{original_layer_name}'][f'{fid}']['lokalizacjaMufy'] = msg
-                    msg_location = f"Błąd odległości mufy  | fid: {fid}  |  '{disp_name}'\n"
+                    msg_location = f"Błąd odległości mufy '{disp_name}'  |  {original_layer_name}  |  fid: {fid}\n"
                     self.error_features.setdefault(original_layer_name, {'features': [], 'errors': []})
                     self.error_features[original_layer_name]['features'].append(feature)
                     self.error_features[original_layer_name]['errors'].append(msg_location)
@@ -556,7 +554,7 @@ class VerifyAttributes2:
                     if str(location) not in valid_locations:
                         msg = f"Lokalizacja mufy ({location}) nie odpowiada żadnemu ID słupa/studni/szafki"
                         self.ERRORS_DICT[f'{original_layer_name}'][f'{feature["fid"]}']['lokalizacjaMufy'] = msg
-                        msg_location = f"Błąd lokalizacji mufy  | fid: {feature["fid"]}  |  {location}\n"
+                        msg_location = f"Błąd lokalizacji {location}  |  {original_layer_name}  | fid: {feature["fid"]}\n"
                         layer_name = original_layer_name
                         if layer_name not in self.error_features:
                             self.error_features[layer_name] = {'features': [], 'errors': []}
@@ -574,7 +572,7 @@ class VerifyAttributes2:
                                     if distance > 15:
                                         msg = f"Mufa ({feature["fid"]}) jest dalej niż 15m od obiektu ({location}): {distance:.3f}m"
                                         self.ERRORS_DICT[f'{original_layer_name}'][f'{feature["fid"]}']['lokalizacjaMufy'] = msg
-                                        msg_location = f"Błąd odległości mufy  | fid: {feature["fid"]}  |  {location}\n"
+                                        msg_location = f"Błąd odległości {location}  |  {original_layer_name}  |  fid: {feature["fid"]}\n"
                                         if original_layer_name not in self.error_features:
                                             self.error_features[original_layer_name] = {'features': [], 'errors': []}
                                         self.error_features[original_layer_name]['features'].append(feature)
@@ -606,7 +604,7 @@ class VerifyAttributes2:
             for feature in layer.getFeatures():
                 if (feature[owner_type] == 'Własna - P4' and feature[owner] != 'P4') or (
                         feature[owner_type] == 'PŚO' and feature[owner] != 'PŚO'):
-                    msg = f"Niezgodność typu własności ({feature[owner_type]}) i właściciela ({feature[owner]}).\n"
+                    msg = f"Niezgodność typu własności ({feature[owner_type]}) i właściciela ({feature[owner]})  |  {source_layer.name()}  |  fid: {feature["fid"]}\n"
                     self.ERRORS_DICT[f'{original_layer_name}'][f'{feature["fid"]}']['typWłasności'] = msg
                     self.error_features[original_layer_name]['features'].append(feature)
                     self.error_features[original_layer_name]['errors'].append(msg)
@@ -631,7 +629,8 @@ class VerifyAttributes2:
             elif QgsWkbTypes.geometryType(layer.wkbType()) == 1:
                 geom = feature.geometry().asPolyline()
                 if geom[0] != geom[len(geom) - 1]:
-                    msg_budynek_geom = f"Polilinia budynku nie zamyka się: Punkt początkowy {geom[0]}, Punkt końcowy: {geom[len(geom) - 1]}\n"
+                    msg_budynek_geom = (f"Polilinia budynku nie zamyka się: Punkt początkowy {geom[0]},"
+                                        f" Punkt końcowy: {geom[len(geom) - 1]}\n  |  {original_layer_name}  |  fid: {feature["fid"]}\n")
                     self.ERRORS_DICT[f'{original_layer_name}'][f'{feature["fid"]}']['geometriaBudynku'] = msg_budynek_geom
                     self.errors.append(msg_budynek_geom)
                     self.error_features[original_layer_name]['features'].append(feature)
@@ -639,7 +638,7 @@ class VerifyAttributes2:
 
 
             else:
-                msg_budynek_unknown_geom = ("Nieprzewidziany typ geometrii.\n")
+                msg_budynek_unknown_geom = (f"Nieprzewidziany typ geometrii.  |  {original_layer_name}  |  fid: {feature["fid"]}\n")
                 self.ERRORS_DICT[f'{original_layer_name}'][f'{feature["fid"]}']['geometriaBudynku'] = msg_budynek_unknown_geom
                 self.errors.append(msg_budynek_unknown_geom)
                 self.error_features[original_layer_name]['features'].append(feature)
@@ -704,7 +703,7 @@ class VerifyAttributes2:
                 if start_t not in correct_endpoints or end_t not in correct_endpoints:
                     msg_endpoints = f"Brak obiektu na końcówce kabla."
                     self.ERRORS_DICT[f'{original_kabel_name}'][f'{kabel["fid"]}']['końcówkiKabla'] = msg_endpoints
-                    self.errors.append(msg_endpoints + f" | fid: {kabel['fid']}\n")
+                    self.errors.append(msg_endpoints + f"  |  {original_kabel_name}  |  fid: {kabel['fid']}\n")
                     self.error_features[original_kabel_name]['features'].append(kabel)
                     self.error_features[original_kabel_name]['errors'].append(msg_endpoints)
 
@@ -737,7 +736,7 @@ class VerifyAttributes2:
 
                     msg = f"Zduplikowana nazwa obiektu - identyczna jak obiekt o FID: {original_fid}"
                     self.ERRORS_DICT[original_layer_name][str(duplicate_fid)]['duplikatyNazwy'] = msg
-                    error_msg = f"Duplikat nazwy | fid: {duplicate_fid} | Identyczny z fid: {original_fid}\n"
+                    error_msg = f"Duplikat nazwy, fid: {duplicate_fid} identyczny z fid: {original_fid}  |  {source_layer.name()}  |  fid: {feature["fid"]}\n"
 
                     self.errors.append(error_msg)
                     self.error_features[original_layer_name]['features'].append(feature)
@@ -775,7 +774,7 @@ class VerifyAttributes2:
 
                     msg = f"Zduplikowany obiekt - identyczna geometria jak obiekt o FID: {original_fid}"
                     self.ERRORS_DICT[layer_name][str(duplicate_fid)]['duplikatyGeometrii'] = msg
-                    error_msg = f"Duplikat geometrii | fid: {duplicate_fid} | Identyczny z fid: {original_fid}\n"
+                    error_msg = f"Duplikat geometrii, fid: {duplicate_fid} identyczny z fid: {original_fid}  |  {layer.name()[7:]}  |  fid: {feature["fid"]}\n"
 
                     self.errors.append(error_msg)
                     self.error_features[layer_name]['features'].append(feature)
@@ -1187,7 +1186,7 @@ class VerifyAttributes2:
             self.add_error_columns()
             self.populate_error_columns()
             self.delete_empty_error_columns()
-            # self.write_results()
+            self.write_results()
 
             self.progress.setMaximum(1)
             self.progress.setValue(0)
