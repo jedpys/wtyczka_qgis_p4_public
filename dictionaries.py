@@ -18,7 +18,7 @@ slownik = {
     'street_name': ['street_name', 'nazwa ulicy', 'STREET_NAME', 'NAZWA ULICY', 'fk_address'],
     'measured_length': ['measured_length', 'zmierzona długość', 'MEASURED_LENGTH', 'ZMIERZONA DŁUGOŚĆ',
                         'zmierzona dlugosc', 'ZMIERZONA DLUGOSC'],
-    'type': ['type', 'typ wykopu', 'TYPE', 'TYP WYKOPU']
+    'type': ['type', 'typ wykopu', 'TYPE', 'TYP WYKOPU', 'underground_route_type']
 }
 
 
@@ -156,4 +156,5 @@ Tworzy warstwy wirtualne na podstawie zebranych błędów i ustawia im style i e
 find_and_insert_layer
 Wstawia warstwę bezpośrednio pod warstwę źródłową w drzewie warstw
 '''
+
 
