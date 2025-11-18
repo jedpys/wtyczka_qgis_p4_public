@@ -1086,6 +1086,8 @@ class VerifyAttributes2:
             if 'errors' in layer.name().lower():
                 QgsProject.instance().removeMapLayer(layer.id())
 
+        iface.mapCanvas().refresh()
+
         layer_patterns = {
             self.dlg.comboBoxZapas: ['Zapas światłowodowy'],
             self.dlg.comboBoxKabel: ['Kabel światłowodowy'],
