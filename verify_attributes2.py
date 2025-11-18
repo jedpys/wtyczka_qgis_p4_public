@@ -647,15 +647,18 @@ class VerifyAttributes2:
 
 
     def check_kabel_endpoints(self):
-        source_mufa = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
-        source_szafka = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSzafka.currentText())[0]
-        source_kabel = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
-        source_punkt_dostepowy = QgsProject.instance().mapLayersByName(self.dlg.comboBoxPunktDostepowy.currentText())[0]
 
-        layer_mufa = source_mufa
-        layer_szafka = source_szafka
-        layer_punkt_dostepowy = source_punkt_dostepowy
+        source_kabel = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
         layer_kabel = self.filtered_layers.get(source_kabel.name())
+
+        layer_mufa = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
+        layer_szafka = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSzafka.currentText())[0]
+        layer_punkt_dostepowy = QgsProject.instance().mapLayersByName(self.dlg.comboBoxPunktDostepowy.currentText())[0]
+        layer_studnia = QgsProject.instance().mapLayersByName(self.dlg.comboBoxStudnia.currentText())[0]
+        layer_slup = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
+
+        endpoints_layers = [layer_mufa, layer_szafka, layer_punkt_dostepowy, layer_studnia, layer_slup]
+
 
         if not layer_kabel:
             return
@@ -665,37 +668,18 @@ class VerifyAttributes2:
             self.error_features[original_kabel_name] = {'features': [], 'errors': []}
 
         correct_endpoints = set()
-        for feat in layer_mufa.getFeatures():
-            geom = feat.geometry()
-            if not geom or geom.isEmpty():
-                continue
-            try:
-                pt = geom.asPoint()
-            except Exception:
-                continue
-            correct_endpoints.add((round(pt.x(), 6), round(pt.y(), 6)))
 
+        for layer in endpoints_layers:
+            for feat in layer.getFeatures():
+                geom = feat.geometry()
+                if not geom or geom.isEmpty():
+                    continue
+                try:
+                    pt = geom.asPoint()
+                except Exception:
+                    continue
+                correct_endpoints.add((round(pt.x(), 6), round(pt.y(), 6)))
 
-        for feat in layer_szafka.getFeatures():
-            geom = feat.geometry()
-            if not geom or geom.isEmpty():
-                continue
-            try:
-                pt = geom.asPoint()
-            except Exception:
-                continue
-            correct_endpoints.add((round(pt.x(), 6), round(pt.y(), 6)))
-
-
-        for feat in layer_punkt_dostepowy.getFeatures():
-            geom = feat.geometry()
-            if not geom or geom.isEmpty():
-                continue
-            try:
-                pt = geom.asPoint()
-            except Exception:
-                continue
-            correct_endpoints.add((round(pt.x(), 6), round(pt.y(), 6)))
 
         self.progress.setMaximum(layer_kabel.featureCount())
 
@@ -718,7 +702,7 @@ class VerifyAttributes2:
                 start_t = (round(start_pt.x(), 6), round(start_pt.y(), 6))
                 end_t = (round(end_pt.x(), 6), round(end_pt.y(), 6))
                 if start_t not in correct_endpoints or end_t not in correct_endpoints:
-                    msg_endpoints = f"Brak mufy/szafki na końcówce kabla."
+                    msg_endpoints = f"Brak obiektu na końcówce kabla."
                     self.ERRORS_DICT[f'{original_kabel_name}'][f'{kabel["fid"]}']['końcówkiKabla'] = msg_endpoints
                     self.errors.append(msg_endpoints + f" | fid: {kabel['fid']}\n")
                     self.error_features[original_kabel_name]['features'].append(kabel)
