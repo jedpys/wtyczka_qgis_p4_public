@@ -1098,7 +1098,8 @@ class VerifyAttributes2:
             self.dlg.comboBoxLinia: ['Linia napowietrzna'],
             self.dlg.comboBoxBudynek: ['Budynek'],
             self.dlg.comboBoxSlup: ['Słup'],
-            self.dlg.comboBoxPunktDostepowy: ['Punkt dostępowy']
+            self.dlg.comboBoxPunktDostepowy: ['Punkt dostępowy'],
+            self.dlg.comboBoxRozgaleznik: ['Rozgałęźnik optyczny']
         }
 
         for comboBox in layer_patterns:
@@ -1113,7 +1114,8 @@ class VerifyAttributes2:
             self.dlg.comboBoxStudnia: ['spec_id', 'owner_type', 'owner', 'street_name'],
             self.dlg.comboBoxWykop: ['measured_length', 'owner_type', 'owner', 'type'],
             self.dlg.comboBoxLinia: ['measured_length', 'owner_type', 'owner'],
-            self.dlg.comboBoxSlup: ['owner_type', 'owner', 'street_name']
+            self.dlg.comboBoxSlup: ['owner_type', 'owner', 'street_name'],
+            self.dlg.comboBoxRozgaleznik: ['fkh_owner']
         }
 
         self.required_typ_wlasnosci_checks = {
