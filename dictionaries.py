@@ -29,7 +29,7 @@ uwzględnić w add_error_columns, by stworzyć kolumnę na błędy tego typu.
 '''
 
 not_NULL_errors = ["intersekcjaKabel", "splitterNazwaSpecyfikacja", "typWłasności", "geometriaBudynku", "końcówkiKabla",
-                   "lokalizacjaMufy", "duplikatyGeometrii", "duplikatyNazwy"]
+                   "lokalizacjaMufy", "duplikatyGeometrii", "duplikatyNazwy", "własnośćLinii"]
 
 
 '''
@@ -157,4 +157,5 @@ Tworzy warstwy wirtualne na podstawie zebranych błędów i ustawia im style i e
 find_and_insert_layer
 Wstawia warstwę bezpośrednio pod warstwę źródłową w drzewie warstw
 '''
+
 
