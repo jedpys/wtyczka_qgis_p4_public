@@ -922,6 +922,10 @@ class VerifyAttributes2:
         self.add_attribute_field(layer_mufa, "lokalizacjaMufy")
         self.update_progress_bar(f"Dodawanie kolumn na błędy")
 
+        layer_linia = QgsProject.instance().mapLayersByName(self.dlg.comboBoxLinia.currentText())[0]
+        self.add_attribute_field(layer_linia, "własnośćLinii")
+        self.update_progress_bar(f"Dodawanie kolumn na błędy")
+
         for layer_box in self.required_nazwa_checks:
             lay = QgsProject.instance().mapLayersByName(layer_box.currentText())[0].name()
             layer_name = f"Errors_{lay}"
