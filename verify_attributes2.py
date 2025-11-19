@@ -327,9 +327,7 @@ class VerifyAttributes2:
                     for feature in filtered_layer.getFeatures():
                         if not feature[attribute]:
                             fid = feature['fid'] if 'fid' in feature.fields().names() else feature.id()
-                            print(fieldnames_alias[attribute], type(fieldnames_alias[attribute]), fieldnames[attribute])
                             if fieldnames_alias[attribute] is "":
-                                print("pusto")
                                 self.ERRORS_DICT[layer_name][f'{fid}'][f'{fieldnames[attribute]}'] = 'NULL'
                                 msg_null = f"NULL {attribute_to_check}  |  {layer_name}  |  fid: {fid}\n"
                                 self.errors.append(msg_null)
@@ -745,8 +743,7 @@ class VerifyAttributes2:
                     pt = geom.asPoint()
                 except Exception:
                     continue
-                if feat['upc_ownership_type']:
-                    print(feat['upc_ownership_type'],(round(pt.x(), 6), round(pt.y(), 6)))
+
                 correct_endpoints.update({(round(pt.x(), 6), round(pt.y(), 6)) : feat['upc_ownership_type']})
 
 
