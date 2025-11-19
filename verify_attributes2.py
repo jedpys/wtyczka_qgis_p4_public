@@ -716,6 +716,67 @@ class VerifyAttributes2:
                     self.error_features[original_kabel_name]['features'].append(kabel)
                     self.error_features[original_kabel_name]['errors'].append(msg_endpoints)
 
+    def check_linia_wlasnosc(self):
+
+        source_linia = QgsProject.instance().mapLayersByName(self.dlg.comboBoxLinia.currentText())[0]
+        layer_linia = self.filtered_layers.get(source_linia.name())
+
+        layer_punkt_dostepowy = QgsProject.instance().mapLayersByName(self.dlg.comboBoxPunktDostepowy.currentText())[0]
+        layer_slup = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSlup.currentText())[0]
+
+        endpoints_layers = [layer_punkt_dostepowy, layer_slup]
+
+
+        if not layer_linia:
+            return
+
+        original_linia_name = source_linia.name()
+        if original_linia_name not in self.error_features:
+            self.error_features[original_linia_name] = {'features': [], 'errors': []}
+
+        correct_endpoints = dict()
+
+        for layer in endpoints_layers:
+            for feat in layer.getFeatures():
+                geom = feat.geometry()
+                if not geom or geom.isEmpty():
+                    continue
+                try:
+                    pt = geom.asPoint()
+                except Exception:
+                    continue
+                if feat['upc_ownership_type']:
+                    print(feat['upc_ownership_type'],(round(pt.x(), 6), round(pt.y(), 6)))
+                correct_endpoints.update({(round(pt.x(), 6), round(pt.y(), 6)) : feat['upc_ownership_type']})
+
+
+        self.progress.setMaximum(layer_linia.featureCount())
+
+        for linia in layer_linia.getFeatures():
+            self.update_progress_bar(f"Sprawdzanie końcówek linii napowietrznej")
+            geom_linia = linia.geometry()
+            if not geom_linia or geom_linia.isEmpty():
+                continue
+
+            if geom_linia.isMultipart():
+                parts = geom_linia.asMultiPolyline()
+            else:
+                parts = [geom_linia.asPolyline()]
+
+            for part in parts:
+                if not part:
+                    continue
+                start_pt = part[0]
+                end_pt = part[-1]
+                start_t = (round(start_pt.x(), 6), round(start_pt.y(), 6))
+                end_t = (round(end_pt.x(), 6), round(end_pt.y(), 6))
+                if (start_t in correct_endpoints and end_t in correct_endpoints):
+                    if correct_endpoints[start_t] != correct_endpoints[end_t]:
+                        msg_endpoints = f"Zły typ własności linii napowietrznej."
+                        self.ERRORS_DICT[f'{original_linia_name}'][f'{linia["fid"]}']['własnośćLinii'] = msg_endpoints
+                        self.errors.append(msg_endpoints + f"  |  {original_linia_name}  |  fid: {linia['fid']}\n")
+                        self.error_features[original_linia_name]['features'].append(linia)
+                        self.error_features[original_linia_name]['errors'].append(msg_endpoints)
 
     def check_nazwa_duplicates(self):
 
@@ -1189,6 +1250,7 @@ class VerifyAttributes2:
             self.check_typ_wlasnosci()
             self.check_budynek()
             self.check_kabel_endpoints()
+            self.check_linia_wlasnosc()  
             self.check_duplicate_geometries()
             self.check_nazwa_duplicates()
 
