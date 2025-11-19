@@ -771,12 +771,15 @@ class VerifyAttributes2:
                 start_t = (round(start_pt.x(), 6), round(start_pt.y(), 6))
                 end_t = (round(end_pt.x(), 6), round(end_pt.y(), 6))
                 if (start_t in correct_endpoints and end_t in correct_endpoints):
-                    if correct_endpoints[start_t] != correct_endpoints[end_t]:
-                        msg_endpoints = f"Zły typ własności linii napowietrznej."
-                        self.ERRORS_DICT[f'{original_linia_name}'][f'{linia["fid"]}']['własnośćLinii'] = msg_endpoints
-                        self.errors.append(msg_endpoints + f"  |  {original_linia_name}  |  fid: {linia['fid']}\n")
-                        self.error_features[original_linia_name]['features'].append(linia)
-                        self.error_features[original_linia_name]['errors'].append(msg_endpoints)
+                    if correct_endpoints[start_t] == correct_endpoints[end_t]:
+                        if correct_endpoints[start_t] != linia['upc_ownership_type']:
+                            msg_endpoints = (f"Zły typ własności linii napowietrznej."
+                                             f" Własność słupów: {correct_endpoints[start_t]}, "
+                                             f"Własność linii: {linia['upc_ownership_type']}")
+                            self.ERRORS_DICT[f'{original_linia_name}'][f'{linia["fid"]}']['własnośćLinii'] = msg_endpoints
+                            self.errors.append(msg_endpoints + f"  |  {original_linia_name}  |  fid: {linia['fid']}\n")
+                            self.error_features[original_linia_name]['features'].append(linia)
+                            self.error_features[original_linia_name]['errors'].append(msg_endpoints)
 
     def check_nazwa_duplicates(self):
 
@@ -1254,7 +1257,7 @@ class VerifyAttributes2:
             self.check_typ_wlasnosci()
             self.check_budynek()
             self.check_kabel_endpoints()
-            self.check_linia_wlasnosc()  
+            self.check_linia_wlasnosc()
             self.check_duplicate_geometries()
             self.check_nazwa_duplicates()
 
