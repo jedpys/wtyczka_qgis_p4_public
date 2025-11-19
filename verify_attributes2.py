@@ -717,76 +717,6 @@ class VerifyAttributes2:
                     self.error_features[original_kabel_name]['errors'].append(msg_endpoints)
 
 
-    def check_linia_napowietrzna_endpoints(self):
-
-        source_linia = QgsProject.instance().mapLayersByName(self.dlg.comboBoxLinia.currentText())[0]
-        layer_linia = self.filtered_layers.get(source_linia.name())
-
-        layer_slup = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSlup.currentText())[0]
-
-
-        if not layer_linia:
-            return
-
-        original_linia_name = source_linia.name()
-        if original_linia_name not in self.error_features:
-            self.error_features[original_linia_name] = {'features': [], 'errors': []}
-
-        correct_endpoints = {}
-
-        fieldnames = [field.name() for field in layer_linia.fields()]
-        owner = self.alias_index(slownik, 'owner', fieldnames)
-
-        for feat in layer_slup.getFeatures():
-            geom = feat.geometry()
-            if not geom or geom.isEmpty():
-                continue
-            try:
-                pt = geom.asPoint()
-            except Exception:
-                continue
-
-            correct_endpoints.update({
-                feat["fid"]:
-                    {
-                        'geom': (round(pt.x(), 6), round(pt.y(), 6)),
-                        'own': feat[fieldnames[owner]]
-                    }
-            })
-
-        # print(correct_endpoints)
-        # print(type(correct_endpoints))
-
-        # self.progress.setMaximum(layer_kabel.featureCount())
-
-        for linia in layer_linia.getFeatures():
-            # self.update_progress_bar(f"Sprawdzanie końcówek kabla")
-            geom_linia = linia.geometry()
-            if not geom_linia or geom_linia.isEmpty():
-                continue
-
-            if geom_linia.isMultipart():
-                parts = geom_linia.asMultiPolyline()
-            else:
-                parts = [geom_linia.asPolyline()]
-
-            for part in parts:
-                if not part:
-                    continue
-                start_pt = part[0]
-                end_pt = part[-1]
-                start_t = (round(start_pt.x(), 6), round(start_pt.y(), 6))
-                end_t = (round(end_pt.x(), 6), round(end_pt.y(), 6))
-                print(start_t, end_t)
-                if start_t in correct_endpoints and end_t in correct_endpoints:
-                    print("oba na słupie")
-                    # msg_endpoints = f"Brak obiektu na końcówce kabla."
-                    # self.ERRORS_DICT[f'{original_kabel_name}'][f'{kabel["fid"]}']['końcówkiKabla'] = msg_endpoints
-                    # self.errors.append(msg_endpoints + f"  |  {original_kabel_name}  |  fid: {kabel['fid']}\n")
-                    # self.error_features[original_kabel_name]['features'].append(kabel)
-                    # self.error_features[original_kabel_name]['errors'].append(msg_endpoints)
-
-
     def check_nazwa_duplicates(self):
 
         self.progress.setMaximum(len(self.required_nazwa_checks))
@@ -1261,7 +1191,6 @@ class VerifyAttributes2:
             self.check_kabel_endpoints()
             self.check_duplicate_geometries()
             self.check_nazwa_duplicates()
-            self.check_linia_napowietrzna_endpoints()
 
             # Tworzenie warstw błędów zawarto w osobnej metodzie
             self.create_error_layers()
