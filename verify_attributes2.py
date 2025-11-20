@@ -659,7 +659,7 @@ class VerifyAttributes2:
 
         layer_mufa = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
         layer_szafka = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSzafka.currentText())[0]
-        layer_punkt_dostepowy = QgsProject.instance().mapLayersByName(self.dlg.comboBoxPunktDostepowy.currentText())[0]
+        layer_punkt_dostepowy = QgsProject.instance().mapLayersByName(self.dlg.comboBoxPunkt.currentText())[0]
         layer_studnia = QgsProject.instance().mapLayersByName(self.dlg.comboBoxStudnia.currentText())[0]
         layer_slup = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
 
@@ -719,7 +719,7 @@ class VerifyAttributes2:
         source_linia = QgsProject.instance().mapLayersByName(self.dlg.comboBoxLinia.currentText())[0]
         layer_linia = self.filtered_layers.get(source_linia.name())
 
-        layer_punkt_dostepowy = QgsProject.instance().mapLayersByName(self.dlg.comboBoxPunktDostepowy.currentText())[0]
+        layer_punkt_dostepowy = QgsProject.instance().mapLayersByName(self.dlg.comboBoxPunkt.currentText())[0]
         layer_slup = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSlup.currentText())[0]
 
         endpoints_layers = [layer_punkt_dostepowy, layer_slup]
@@ -1172,7 +1172,6 @@ class VerifyAttributes2:
             self.dlg.comboBoxLinia: ['Linia napowietrzna'],
             self.dlg.comboBoxBudynek: ['Budynek'],
             self.dlg.comboBoxSlup: ['Słup'],
-            self.dlg.comboBoxPunktDostepowy: ['Punkt dostępowy'],
             self.dlg.comboBoxRozgaleznik: ['Rozgałęźnik optyczny']
         }
 
