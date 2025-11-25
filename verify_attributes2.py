@@ -279,7 +279,14 @@ class VerifyAttributes2:
                     return val.strip().lower() in ('1', 'true', 'yes')
                 return bool(val)
 
+            not_nulls = set()
             feats = []
+            struktury_nadrzedne = [
+                self.dlg.comboBoxPunkt.currentText(),
+                self.dlg.comboBoxSzafka.currentText(),
+                self.dlg.comboBoxStudnia.currentText(),
+                self.dlg.comboBoxSlup.currentText()
+            ]
             for feat in source.getFeatures():
                 # warunek 1: brak sw_id (NULL/puste/"NULL")
                 missing_sw = False
@@ -293,6 +300,8 @@ class VerifyAttributes2:
                     updated = is_truthy_updated(feat[is_updated_idx])
 
                 if missing_sw or updated:
+                    if layer_name in struktury_nadrzedne and feat["Nazwa"] not in not_nulls:
+                        continue
                     newf = QgsFeature(mem.fields())
                     newf.setAttributes(feat.attributes())
                     newf.setGeometry(feat.geometry())
