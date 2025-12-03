@@ -358,7 +358,6 @@ class VerifyAttributes2:
                                 self.error_features[layer_name]['features'].append(feature)
                                 self.error_features[layer_name]['errors'].append(msg_null)
 
-
     def check_zapas_intersects_kabel(self):
         source_zapas = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0]
         source_kabel = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
@@ -368,37 +367,36 @@ class VerifyAttributes2:
             return
 
         original_zapas_name = source_zapas.name()
-        if original_zapas_name not in self.error_features:
-            self.error_features[original_zapas_name] = {'features': [], 'errors': []}
 
-        geom_kable = [feature.geometry() for feature in source_kabel.getFeatures()
-                      if feature.geometry() and not feature.geometry().isEmpty()]
-        geom_kable = QgsGeometry.collectGeometry(geom_kable)
+        params = {
+            'SOURCE': source_zapas,
+            'DESTINATION': source_kabel,
+            'METHOD': 0,
+            'NEIGHBORS': 1,
+            'OUTPUT': 'memory:'
+        }
 
-        self.progress.setMaximum(layer_zapas.featureCount())
+        result = processing.run("native:shortestline", params)
+        out_layer = result['OUTPUT']
+        QgsProject.instance().addMapLayer(out_layer)
 
-        for zapas in layer_zapas.getFeatures():
-            self.update_progress_bar("Sprawdzanie, czy zapas jest na kablu")
-            geom = zapas.geometry()
+        for feat in out_layer.getFeatures():
+            if feat['distance'] != 0:
+                fid = feat['fid']
+                for zapas_feat in layer_zapas.getFeatures():
+                    if zapas_feat['fid'] == fid:
+                        zapas = zapas_feat
 
-            fid = zapas['fid'] if 'fid' in zapas.fields().names() else zapas.id()
+                        msg_doesnt_intersect = f"Nie jest na kablu  |  {layer_zapas.name()}  |  fid: {fid}\n"
+                        self.ERRORS_DICT[original_zapas_name][f'{fid}']['intersekcjaKabel'] = 'Zapas nie jest na kablu'
+                        self.errors.append(msg_doesnt_intersect)
+                        self.error_features[original_zapas_name]['features'].append(zapas)
+                        self.error_features[original_zapas_name]['errors'].append(msg_doesnt_intersect)
 
-            if not geom:
-                msg_zapas_not_geom = f"Brak geometrii  |  {layer_zapas.name()}  |  {fid}\n"
-                self.ERRORS_DICT[original_zapas_name][f'{fid}']['intersekcjaKabel'] = 'Brak geometrii zapasu'
-                self.errors.append(msg_zapas_not_geom)
-                self.error_features[original_zapas_name]['features'].append(zapas)
-                self.error_features[original_zapas_name]['errors'].append(msg_zapas_not_geom)
-                continue
-
-            if not geom_kable.intersects(geom):
-                msg_doesnt_intersect = f"Nie jest na kablu  |  {layer_zapas.name()}  |  fid: {fid}\n"
-                self.ERRORS_DICT[original_zapas_name][f'{fid}']['intersekcjaKabel'] = 'Zapas nie jest na kablu'
-                self.errors.append(msg_doesnt_intersect)
-                self.error_features[original_zapas_name]['features'].append(zapas)
-                self.error_features[original_zapas_name]['errors'].append(msg_doesnt_intersect)
-            else:
-                pass
+        for layer in list(QgsProject.instance().mapLayers().values()):
+            lname = layer.name().lower()
+            if 'output' in lname:
+                QgsProject.instance().removeMapLayer(layer.id())`
 
 
     def check_mufa(self):
