@@ -1164,8 +1164,9 @@ class VerifyAttributes2:
             self.dlg = VerifyAttributes2Dialog()
             self.dlg.pushButton.clicked.connect(self.select_output_file)
 
-        for layer in QgsProject.instance().mapLayers().values():
-            if 'errors' in layer.name().lower():
+        for layer in list(QgsProject.instance().mapLayers().values()):
+            lname = layer.name().lower()
+            if ('errors' in lname) or ('noswid' in lname):
                 QgsProject.instance().removeMapLayer(layer.id())
 
         iface.mapCanvas().refresh()
