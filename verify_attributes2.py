@@ -23,7 +23,7 @@
 """
 from qgis.utils import iface
 from qgis.PyQt.QtCore import *
-from qgis.PyQt.QtCore import QVariant
+from qgis.PyQt.QtCore import QVariant, QSettings, QTranslator, QCoreApplication, Qt
 from qgis.PyQt.QtGui import QIcon, QColor
 from qgis.PyQt.QtWidgets import QAction, QFileDialog, QProgressBar
 from qgis.core import (QgsProject, Qgis, QgsGeometry, QgsWkbTypes, QgsVectorLayer,
@@ -32,7 +32,7 @@ from qgis.core import (QgsProject, Qgis, QgsGeometry, QgsWkbTypes, QgsVectorLaye
                        QgsSimpleFillSymbolLayer, QgsPalLayerSettings, QgsTextFormat,
                        QgsVectorLayerSimpleLabeling, QgsTextBufferSettings, QgsLabeling,
                        QgsTextBufferSettings, QgsLayerTreeLayer)
-
+import processing
 import time
 # Initialize Qt resources from file resources.py
 from .resources import *
@@ -58,7 +58,16 @@ class VerifyAttributes2:
         # initialize plugin directory
         self.plugin_dir = os.path.dirname(__file__)
         # initialize locale
-        locale = QSettings().value('locale/userLocale')[0:2]
+        # Robustly read locale avoiding QVariant slicing issues
+        try:
+            locale_val = QSettings().value('locale/userLocale', '')
+            if isinstance(locale_val, str):
+                locale = locale_val[0:2] if locale_val else 'en'
+            else:
+                # Older QGIS may return QVariant-like; coerce to string safely
+                locale = str(locale_val)[0:2] if locale_val is not None else 'en'
+        except Exception:
+            locale = 'en'
         locale_path = os.path.join(
             self.plugin_dir,
             'i18n',
@@ -382,7 +391,7 @@ class VerifyAttributes2:
                 self.error_features[original_zapas_name]['errors'].append(msg_zapas_not_geom)
                 continue
 
-            if not geom.intersects(geom_kable):
+            if not geom_kable.intersects(geom):
                 msg_doesnt_intersect = f"Nie jest na kablu  |  {layer_zapas.name()}  |  fid: {fid}\n"
                 self.ERRORS_DICT[original_zapas_name][f'{fid}']['intersekcjaKabel'] = 'Zapas nie jest na kablu'
                 self.errors.append(msg_doesnt_intersect)
@@ -961,14 +970,23 @@ class VerifyAttributes2:
 
     def error_key_handler(self, layer_key, fid_key, error_key):
         layer_name = f"Errors_{layer_key}"
-        layer = QgsProject.instance().mapLayersByName(layer_name)[0]
+        layers = QgsProject.instance().mapLayersByName(layer_name)
+        if not layers:
+            return
+        layer = layers[0]
         field_idx = layer.fields().indexOf(error_key)
+        if field_idx == -1:
+            return
         for feat in layer.getFeatures():
-            if feat["fid"] == int(fid_key):
-                layer.startEditing()
-                layer.changeAttributeValue(feat.id(), field_idx,
-                                           self.ERRORS_DICT[layer_key][fid_key][error_key])
-                layer.commitChanges()
+            try:
+                if feat["fid"] == int(fid_key):
+                    layer.startEditing()
+                    layer.changeAttributeValue(feat.id(), field_idx,
+                                               self.ERRORS_DICT[layer_key][fid_key][error_key])
+                    layer.commitChanges()
+                    break
+            except Exception:
+                continue
 
 
     def populate_error_columns(self):
@@ -977,6 +995,12 @@ class VerifyAttributes2:
 
         for layer_key in layer_keys:
             self.update_progress_bar(f"Wpisywanie błędów do kolumn warstwy {layer_key}")
+            # Get error layer once; skip if it doesn't exist
+            layer_name = f"Errors_{layer_key}"
+            layers = QgsProject.instance().mapLayersByName(layer_name)
+            if not layers:
+                continue
+            layer = layers[0]
             fid_keys = self.ERRORS_DICT[layer_key].keys()
             for fid_key in fid_keys:
                 error_keys = self.ERRORS_DICT[layer_key][fid_key].keys()
@@ -986,16 +1010,20 @@ class VerifyAttributes2:
                         self.error_key_handler(layer_key, fid_key, error_key)
 
                     else:
-                        layer_name = f"Errors_{layer_key}"
-                        layer = QgsProject.instance().mapLayersByName(layer_name)[0]
                         if error_key not in not_NULL_errors:
                             fid_NULL += f"{error_key} | "
                             field_idx = layer.fields().indexOf("Wartości NULL")
+                            if field_idx == -1:
+                                continue
                             for feat in layer.getFeatures():
-                                if feat["fid"] == int(fid_key):
-                                    layer.startEditing()
-                                    layer.changeAttributeValue(feat.id(), field_idx, fid_NULL)
-                                    layer.commitChanges()
+                                try:
+                                    if feat["fid"] == int(fid_key):
+                                        layer.startEditing()
+                                        layer.changeAttributeValue(feat.id(), field_idx, fid_NULL)
+                                        layer.commitChanges()
+                                        break
+                                except Exception:
+                                    continue
 
 
     def update_progress_bar(self, message):
