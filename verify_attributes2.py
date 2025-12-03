@@ -396,7 +396,7 @@ class VerifyAttributes2:
         for layer in list(QgsProject.instance().mapLayers().values()):
             lname = layer.name().lower()
             if 'output' in lname:
-                QgsProject.instance().removeMapLayer(layer.id())`
+                QgsProject.instance().removeMapLayer(layer.id())
 
 
     def check_mufa(self):
