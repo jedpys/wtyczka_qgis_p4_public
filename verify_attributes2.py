@@ -618,8 +618,8 @@ class VerifyAttributes2:
             self.update_progress_bar(f"Sprawdzanie typu własności i właściciela w warstwie {original_layer_name}")
 
             for feature in layer.getFeatures():
-                if (feature[owner_type] == 'Własna - P4' and feature[owner] != 'P4') or (
-                        feature[owner_type] == 'PŚO' and feature[owner] != 'PŚO'):
+                if (feature[owner_type] == 'Własna - P4' and feature[owner] not in ('P4', 'UPC')) or (
+                        feature[owner_type] == 'PŚO' and feature[owner] not in ('PŚO', 'FiberForce')):
                     msg = f"Niezgodność typu własności ({feature[owner_type]}) i właściciela ({feature[owner]})  |  {source_layer.name()}  |  fid: {feature["fid"]}\n"
                     self.ERRORS_DICT[f'{original_layer_name}'][f'{feature["fid"]}']['typWłasności'] = msg
                     self.error_features[original_layer_name]['features'].append(feature)
@@ -777,8 +777,8 @@ class VerifyAttributes2:
                 start_t = (round(start_pt.x(), 6), round(start_pt.y(), 6))
                 end_t = (round(end_pt.x(), 6), round(end_pt.y(), 6))
                 if (start_t in correct_endpoints and end_t in correct_endpoints):
-                    if correct_endpoints[start_t] == correct_endpoints[end_t]:
-                        if correct_endpoints[start_t] != linia['upc_ownership_type']:
+                    if correct_endpoints[start_t] == correct_endpoints[end_t] :
+                        if correct_endpoints[start_t] != linia['upc_ownership_type'] and linia['upc_ownership_type'] != 'Dzierżawiona':
                             msg_endpoints = (f"Zły typ własności linii napowietrznej."
                                              f" Własność słupów: {correct_endpoints[start_t]}, "
                                              f"Własność linii: {linia['upc_ownership_type']}")
