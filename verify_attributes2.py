@@ -84,20 +84,21 @@ class VerifyAttributes2:
 
         # Check if plugin was started the first time in current QGIS session
         # Must be set in initGui() to survive plugin reloads
-        self.first_start = None
-        self.errors = []
-        self.ERRORS_DICT = {}
 
-        self.filtered_layers = {}
-        self.required_NULL_checks = {}
-        self.required_typ_wlasnosci_checks = {}
-        self.required_geometry_checks = {}
-        self.required_nazwa_checks = {}
-        self.layer_names = []
+        self.first_start = None
+        self.errors = []  # lista na błędy do wpisania do pliku .txt.
+        self.ERRORS_DICT = {}  # słownik na nazwy błędów i błędy do wpisywania do kolumn błędów
+
+        self.filtered_layers = {}    # warstwy, które posiadają obiekty bez SW ID lub obiekty zmodyfikowane
+        self.required_NULL_checks = {}  # słownik, gdzie klucze to warstwy, a wartości to atrybuty, gdzie sprawdzamy nulle
+        self.required_typ_wlasnosci_checks = {}  # słownik z warstwami, gdzie sprawdzamy typ własności
+        self.required_geometry_checks = {}  # słownik z warstwami, gdzie sprawdzamy zduplikowaną geometrię
+        self.required_nazwa_checks = {}  # słownik z warstwami, gdzie sprawdzamy zduplikowane nazwy
+        self.layer_names = []  # lista nazw warstw w projekcie
         self.progressMessageBar = iface.messageBar().createMessage("")
         self.progress = QProgressBar()
         self.progress.setMaximum(10)
-        self.progress.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        self.progress.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)  # stworzenie progress bara
 
     # noinspection PyMethodMayBeStatic
     def tr(self, message):
@@ -217,6 +218,11 @@ class VerifyAttributes2:
 
 
     def alias_index(self, dict, attribute, fieldnames):
+        '''
+        alias_index
+        Wyciąga poprawną nazwę kolumny atrybutów ze słownika. Zwraca numeryczny index kolumny
+        '''
+
         aliases = dict.get(attribute, [])
         lowered = [f.casefold() for f in fieldnames]
         for alias in aliases:
@@ -227,6 +233,11 @@ class VerifyAttributes2:
 
 
     def create_ERRORS_DICT(self):
+        '''
+        create_ERRORS_DICT
+        Tworzy strukturę słownika z błędami
+        '''
+
         self.progress.setMaximum(len(self.filtered_layers))
 
         for source_layer_name, filtered_layer in self.filtered_layers.items():
@@ -239,12 +250,14 @@ class VerifyAttributes2:
 
 
     def create_filtered_layers(self):
-        """Tworzy warstwy pamięciowe zawierające:
+        '''
+        Tworzy warstwy pamięciowe zawierające:
         - obiekty bez sw_id (NULL/puste/"NULL"), ORAZ
         - obiekty, w których is_updated == True.
 
         Jeśli w warstwie nie ma ani pola sw_id, ani pola is_updated, warstwa jest pomijana.
-        """
+        '''
+
         self.filtered_layers = {}
 
         for layer_name in self.layer_names:
@@ -324,6 +337,11 @@ class VerifyAttributes2:
 
 
     def check_for_NULLS(self):
+        '''
+        check_for_NULLS
+        Sprawdza czy wartość odpowiednich atrybutów i funkcji jest NULL.
+        '''
+
         self.progress.setMaximum(len(self.required_NULL_checks))
         for layer_to_check in self.required_NULL_checks:
             self.update_progress_bar("Sprawdzanie wartości NULL")
@@ -358,7 +376,13 @@ class VerifyAttributes2:
                                 self.error_features[layer_name]['features'].append(feature)
                                 self.error_features[layer_name]['errors'].append(msg_null)
 
+
     def check_zapas_intersects_kabel(self):
+        '''
+        check_zapas_intersects_kabel
+        Sprawdza, czy zapas geometrycznie znajduje się na kablu
+        '''
+
         source_zapas = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0]
         source_kabel = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
 
@@ -400,6 +424,11 @@ class VerifyAttributes2:
 
 
     def check_mufa(self):
+        '''
+        check_mufa
+        Sprawdza, czy pola nazwa i specyfikacja są odpowiednio wypełnione,
+        oraz czy mufa znajduje się w odpowiedniej odległości od studni, szafki lub słupa
+        '''
         source_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
         layer = self.filtered_layers.get(source_layer.name())
         if not layer:
@@ -608,6 +637,11 @@ class VerifyAttributes2:
 
 
     def check_typ_wlasnosci(self):
+        '''
+        check_typ_wlasnosci
+        Sprawdza, czy właścicel i typ własności warstw do siebie pasują
+        '''
+
         self.progress.setMaximum(len(self.required_typ_wlasnosci_checks))
 
         for layer_to_check in self.required_typ_wlasnosci_checks:
@@ -635,6 +669,11 @@ class VerifyAttributes2:
 
 
     def check_budynek(self):
+        '''
+        check_budynek
+        Sprawdza, czy obiekty z warstwy budynków są poligonami. Jeśli nie są, sprawdza, czy są zamkniętą polilinią
+        '''
+
         source_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxBudynek.currentText())[0]
         layer = self.filtered_layers.get(source_layer.name())
         if not layer:
@@ -669,6 +708,10 @@ class VerifyAttributes2:
 
 
     def check_kabel_endpoints(self):
+        '''
+        check_kabel_endpoints
+        Sprawdza, czy na końcówkach kabla znajduje się mufa, szafka, punkt dostępowy, studnia lub słup
+        '''
 
         source_kabel = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
         layer_kabel = self.filtered_layers.get(source_kabel.name())
@@ -730,6 +773,7 @@ class VerifyAttributes2:
                     self.error_features[original_kabel_name]['features'].append(kabel)
                     self.error_features[original_kabel_name]['errors'].append(msg_endpoints)
 
+
     def check_linia_wlasnosc(self):
 
         source_linia = QgsProject.instance().mapLayersByName(self.dlg.comboBoxLinia.currentText())[0]
@@ -790,11 +834,16 @@ class VerifyAttributes2:
                                              f" Własność słupów: {correct_endpoints[start_t]}, "
                                              f"Własność linii: {linia['upc_ownership_type']}")
                             self.ERRORS_DICT[f'{original_linia_name}'][f'{linia["fid"]}']['własnośćLinii'] = msg_endpoints
-                            self.errors.append(msg_endpoints + f"  |  {original_linia_name}  |  fid: {linia['fid']}\n")
+                            self.errors.append(msg_endpoints + f"  |  {original_linia_name}  | fid: {linia['fid']}\n")
                             self.error_features[original_linia_name]['features'].append(linia)
                             self.error_features[original_linia_name]['errors'].append(msg_endpoints)
 
+
     def check_nazwa_duplicates(self):
+        '''
+        check_nazwa_duplicates
+        Sprawdza, czy w atrybucie nazwy nie ma powtarzającuch się wartości
+        '''
 
         self.progress.setMaximum(len(self.required_nazwa_checks))
 
@@ -833,6 +882,11 @@ class VerifyAttributes2:
 
 
     def check_duplicate_geometries(self):
+        '''
+        check_duplicate_geometries
+        Sprawdza, czy w warstwie nie ma obiektów o tej samej geometrii
+        '''
+
         for layer_to_check in self.required_geometry_checks:
             source_layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
             layer = self.filtered_layers.get(source_layer.name())
@@ -870,6 +924,11 @@ class VerifyAttributes2:
 
 
     def write_results(self):
+        '''
+        write_results
+        Wpisuje błędy z errors do pliku wskazanego w UI
+        '''
+
         filename = self.dlg.lineEdit.text()
         self.progress.setMaximum(len(self.errors))
 
@@ -880,6 +939,11 @@ class VerifyAttributes2:
 
 
     def add_attribute_field(self, lay, attribute_string):
+        '''
+        add_attribute_fields
+        Dodaje kolumnę z atrybutem do warstwy
+        '''
+
         lay_name = lay.name()
         error_layer_name = f"Errors_{lay_name}"
 
@@ -892,6 +956,12 @@ class VerifyAttributes2:
 
 
     def add_error_columns(self):
+        '''
+        add_error_columns
+        Dodaje kolumny z błędami do warstw. Po stworzeniu funkcji z nowym sprawdzeniem należy dodać tutaj fragment kodu,
+        by warstwa miała kolumnę na nowy błąd. Nazwę tego błędu należy wpisać do not_NULL_errors
+        '''
+
         self.progress.setMaximum(9)
         self.progress.setValue(0)
         self.update_progress_bar(f"Dodawanie kolumn na błędy")
@@ -967,6 +1037,11 @@ class VerifyAttributes2:
         self.update_progress_bar(f"Dodawanie kolumn na błędy")
 
     def error_key_handler(self, layer_key, fid_key, error_key):
+        '''
+        error_key_handler
+        Wpisuje wartość z ERRORS_DICT na odpowiednie miejsce w warstwie błędu (to stworzone w add_error_columns)
+        '''
+
         layer_name = f"Errors_{layer_key}"
         layers = QgsProject.instance().mapLayersByName(layer_name)
         if not layers:
@@ -988,6 +1063,11 @@ class VerifyAttributes2:
 
 
     def populate_error_columns(self):
+        '''
+        populate_error_columns
+        Wpisuje błędy z ERRORS_DICT i błędy wartości NULL do warstw błędów
+        '''
+
         layer_keys = self.ERRORS_DICT.keys()
         self.progress.setMaximum(len(layer_keys))
 
@@ -1025,6 +1105,12 @@ class VerifyAttributes2:
 
 
     def update_progress_bar(self, message):
+        '''
+        update_progress_bar
+        Posuwa progress bar o wartość 1 i nadaje mu wiadomość. Długość progress bara progress.setValue musi być wcześniej
+        ustalona, np. liczba warstw czy obiektów w iteracji.
+        '''
+
         self.progressMessageBar = iface.messageBar().createMessage(f"{message}")
         self.progressMessageBar.layout().addWidget(self.progress)
         iface.messageBar().pushWidget(self.progressMessageBar, Qgis.Info)
@@ -1033,6 +1119,11 @@ class VerifyAttributes2:
 
 
     def delete_empty_error_columns(self):
+        '''
+        delete_empty_error_columns
+        Usuwa kolumny na błędy, do któych nie wpisano żadnego błędu (są tam same wartości NULL)
+        '''
+
         layers = [layer for layer in QgsProject.instance().mapLayers().values() if "Error" in layer.name()]
         errors = not_NULL_errors
         errors.append("Wartości NULL")
@@ -1164,7 +1255,7 @@ class VerifyAttributes2:
 
             QgsProject.instance().addMapLayer(error_layer, False)
 
-            def find_and_insert_layer(node, source_id, error_layer):
+            def find_and_insert_layer(node, source_id, error_layer):  # Wstawia warstwę bezpośrednio pod warstwę źródłową w drzewie warstw
                 if isinstance(node, QgsLayerTreeLayer):
                     if node.layer().id() == source_id:
                         parent = node.parent()
@@ -1264,7 +1355,7 @@ class VerifyAttributes2:
                 for child in group.children():
                     self.layer_names.append(child.name())
 
-        for box in layer_patterns:
+        for box in layer_patterns:  # automatyczne wybranie warstw
             box.clear()
             box.addItems(self.layer_names)
 
@@ -1294,7 +1385,7 @@ class VerifyAttributes2:
             self.check_nazwa_duplicates()
 
             # Tworzenie warstw błędów zawarto w osobnej metodzie
-            self.create_error_layers()
+            self.create_error_layers()  # Tworzy warstwy wirtualne na podstawie zebranych błędów i ustawia im style i etykiety
             self.add_error_columns()
             self.populate_error_columns()
             self.delete_empty_error_columns()
