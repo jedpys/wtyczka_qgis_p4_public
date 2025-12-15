@@ -216,6 +216,19 @@ class VerifyAttributes2:
             self.dlg, "Select   output file ", "", '*.txt')
         self.dlg.lineEdit.setText(filename)
 
+    def layer_from_combo(self, combo):
+        """
+        Zwraca warstwę z comboboxa albo None, gdy wybrano 'Brak' lub nie znaleziono warstwy.
+        """
+        try:
+            name = combo.currentText().strip()
+        except Exception:
+            return None
+        if not name or name.lower() == 'brak':
+            return None
+        layers = QgsProject.instance().mapLayersByName(name)
+        return layers[0] if layers else None
+
 
     def alias_index(self, dict, attribute, fieldnames):
         '''
@@ -239,7 +252,7 @@ class VerifyAttributes2:
         '''
 
         self.progress.setMaximum(len(self.filtered_layers))
-
+        print(self.filtered_layers, "filtered layers")
         for source_layer_name, filtered_layer in self.filtered_layers.items():
             self.update_progress_bar("Tworzenie słownika błędów")
             self.ERRORS_DICT.setdefault(source_layer_name, {})
@@ -263,6 +276,7 @@ class VerifyAttributes2:
         for layer_name in self.layer_names:
             try:
                 source = QgsProject.instance().mapLayersByName(layer_name)[0]
+                print(source, "source layer")
             except Exception:
                 continue
 
@@ -345,7 +359,9 @@ class VerifyAttributes2:
         self.progress.setMaximum(len(self.required_NULL_checks))
         for layer_to_check in self.required_NULL_checks:
             self.update_progress_bar("Sprawdzanie wartości NULL")
-            source_layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
+            source_layer = self.layer_from_combo(layer_to_check)
+            if source_layer is None:
+                continue
             filtered_layer = self.filtered_layers.get(source_layer.name())
             if not filtered_layer:
                 continue
@@ -383,13 +399,13 @@ class VerifyAttributes2:
         Sprawdza, czy zapas geometrycznie znajduje się na kablu
         '''
 
-        source_zapas = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0]
-        source_kabel = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
-
+        source_zapas = self.layer_from_combo(self.dlg.comboBoxZapas)
+        source_kabel = self.layer_from_combo(self.dlg.comboBoxKabel)
+        if source_zapas is None or source_kabel is None:
+            return
         layer_zapas = self.filtered_layers.get(source_zapas.name())
         if not layer_zapas:
             return
-
         original_zapas_name = source_zapas.name()
 
         params = {
@@ -430,15 +446,21 @@ class VerifyAttributes2:
         oraz czy mufa znajduje się w odpowiedniej odległości od studni, szafki lub słupa
         Funkcja korzysta z tabeli v_structures, która domyślnie jest prywatna w projekcie w QGIS.
         '''
-        source_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
+        # Sprawdzenie strukury nadrzędnej mufy tylko dla projektu o nazwie 'map_view' 
+        proj_path = QgsProject.instance().fileName() or ''
+        proj_base = os.path.splitext(os.path.basename(proj_path))[0].lower() if proj_path else ''
+        if proj_base != 'map_view':
+            return
+
+        source_layer = self.layer_from_combo(self.dlg.comboBoxMufa)
+        if source_layer is None:
+            return
         layer = self.filtered_layers.get(source_layer.name())
         if not layer:
             return
 
         original_layer_name = source_layer.name()
-
         self.progress.setMaximum(layer.featureCount())
-
         mufa_layer = layer
 
         v_structures_layer = None
@@ -447,6 +469,8 @@ class VerifyAttributes2:
             if 'v_structures' in name_l:
                 v_structures_layer = lyr
                 break
+        if v_structures_layer is None:
+            return
 
         mufa_fieldnames = [f.name() for f in mufa_layer.fields()]
         location_idx = self.alias_index(slownik, 'location', mufa_fieldnames)
@@ -459,9 +483,9 @@ class VerifyAttributes2:
             if f.lower() == 'fid':
                 id_idx = i
                 break
-
+        # Jeśli brakuje wymaganych indeksów, kończ sprawdzanie
         if name_idx is None or id_idx is None or location_idx is None:
-            v_structures_layer = None
+            return
 
         struct_map = {}
         for s in v_structures_layer.getFeatures():
@@ -474,11 +498,13 @@ class VerifyAttributes2:
                 'geom': s.geometry()
             }
 
-        studnia_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxStudnia.currentText())[0]
-        szafka_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSzafka.currentText())[0]
-        slup_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSlup.currentText())[0]
+        studnia_layer = self.layer_from_combo(self.dlg.comboBoxStudnia)
+        szafka_layer = self.layer_from_combo(self.dlg.comboBoxSzafka)
+        slup_layer = self.layer_from_combo(self.dlg.comboBoxSlup)
 
         def name_index(lay):
+            if lay is None:
+                return None
             fns = [f.name() for f in lay.fields()]
             return self.alias_index(slownik, 'name', fns)
 
@@ -487,6 +513,8 @@ class VerifyAttributes2:
         szafka_name_idx = name_index(szafka_layer)
 
         def find_geom(layer, key, name_idx):
+            if layer is None:
+                return None
             key_s = str(key).strip()
             fns = [f.name() for f in layer.fields()]
             has_fid = 'fid' in [n.lower() for n in fns]
@@ -587,7 +615,9 @@ class VerifyAttributes2:
         self.progress.setMaximum(len(self.required_typ_wlasnosci_checks))
 
         for layer_to_check in self.required_typ_wlasnosci_checks:
-            source_layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
+            source_layer = self.layer_from_combo(layer_to_check)
+            if source_layer is None:
+                continue
             layer = self.filtered_layers.get(source_layer.name())
             if not layer:
                 continue
@@ -603,7 +633,7 @@ class VerifyAttributes2:
             for feature in layer.getFeatures():
                 if (feature[owner_type] == 'Własna - P4' and feature[owner] not in ('P4', 'UPC')) or (
                         feature[owner_type] == 'PŚO' and feature[owner] not in ('PŚO', 'FiberForce')):
-                    msg = f"Niezgodność typu własności ({feature[owner_type]}) i właściciela ({feature[owner]})  |  {source_layer.name()}  |  fid: {feature["fid"]}\n"
+                    msg = f"Niezgodność typu własności ({feature[owner_type]}) i właściciela ({feature[owner]})  |  {source_layer.name()}  |  fid: {feature['fid']}\n"
                     self.ERRORS_DICT[f'{original_layer_name}'][f'{feature["fid"]}']['typWłasności'] = msg
                     self.error_features[original_layer_name]['features'].append(feature)
                     self.error_features[original_layer_name]['errors'].append(msg)
@@ -616,7 +646,10 @@ class VerifyAttributes2:
         Sprawdza, czy obiekty z warstwy budynków są poligonami. Jeśli nie są, sprawdza, czy są zamkniętą polilinią
         '''
 
-        source_layer = QgsProject.instance().mapLayersByName(self.dlg.comboBoxBudynek.currentText())[0]
+        source_layer = self.layer_from_combo(self.dlg.comboBoxBudynek)
+        if source_layer is None:
+            return
+
         layer = self.filtered_layers.get(source_layer.name())
         if not layer:
             return
@@ -655,19 +688,18 @@ class VerifyAttributes2:
         Sprawdza, czy na końcówkach kabla znajduje się mufa, szafka, punkt dostępowy, studnia lub słup
         '''
 
-        source_kabel = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
-        layer_kabel = self.filtered_layers.get(source_kabel.name())
+        source_kabel = self.layer_from_combo(self.dlg.comboBoxKabel)
+        layer_kabel = self.filtered_layers.get(source_kabel.name()) if source_kabel else None
 
-        layer_mufa = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
-        layer_szafka = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSzafka.currentText())[0]
-        layer_punkt_dostepowy = QgsProject.instance().mapLayersByName(self.dlg.comboBoxPunkt.currentText())[0]
-        layer_studnia = QgsProject.instance().mapLayersByName(self.dlg.comboBoxStudnia.currentText())[0]
-        layer_slup = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
+        layer_mufa = self.layer_from_combo(self.dlg.comboBoxMufa)
+        layer_szafka = self.layer_from_combo(self.dlg.comboBoxSzafka)
+        layer_punkt_dostepowy = self.layer_from_combo(self.dlg.comboBoxPunkt)
+        layer_studnia = self.layer_from_combo(self.dlg.comboBoxStudnia)
+        layer_slup = self.layer_from_combo(self.dlg.comboBoxSlup)  # poprawka: właściwy combobox
 
-        endpoints_layers = [layer_mufa, layer_szafka, layer_punkt_dostepowy, layer_studnia, layer_slup]
+        endpoints_layers = [l for l in [layer_mufa, layer_szafka, layer_punkt_dostepowy, layer_studnia, layer_slup] if l]
 
-
-        if not layer_kabel:
+        if not layer_kabel or not endpoints_layers:
             return
 
         original_kabel_name = source_kabel.name()
@@ -717,17 +749,17 @@ class VerifyAttributes2:
 
 
     def check_linia_wlasnosc(self):
-
-        source_linia = QgsProject.instance().mapLayersByName(self.dlg.comboBoxLinia.currentText())[0]
+        source_linia = self.layer_from_combo(self.dlg.comboBoxLinia)
+        if source_linia is None:
+            return
         layer_linia = self.filtered_layers.get(source_linia.name())
 
-        layer_punkt_dostepowy = QgsProject.instance().mapLayersByName(self.dlg.comboBoxPunkt.currentText())[0]
-        layer_slup = QgsProject.instance().mapLayersByName(self.dlg.comboBoxSlup.currentText())[0]
+        layer_punkt_dostepowy = self.layer_from_combo(self.dlg.comboBoxPunkt)
+        layer_slup = self.layer_from_combo(self.dlg.comboBoxSlup)
 
-        endpoints_layers = [layer_punkt_dostepowy, layer_slup]
+        endpoints_layers = [l for l in [layer_punkt_dostepowy, layer_slup] if l]
 
-
-        if not layer_linia:
+        if not layer_linia or not endpoints_layers:
             return
 
         original_linia_name = source_linia.name()
@@ -790,7 +822,9 @@ class VerifyAttributes2:
         self.progress.setMaximum(len(self.required_nazwa_checks))
 
         for layer_to_check in self.required_nazwa_checks:
-            source_layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
+            source_layer = self.layer_from_combo(layer_to_check)
+            if source_layer is None:
+                continue
             layer = self.filtered_layers.get(source_layer.name())
             if not layer:
                 continue
@@ -830,7 +864,9 @@ class VerifyAttributes2:
         '''
 
         for layer_to_check in self.required_geometry_checks:
-            source_layer = QgsProject.instance().mapLayersByName(layer_to_check.currentText())[0]
+            source_layer = self.layer_from_combo(layer_to_check)
+            if source_layer is None:
+                continue
             layer = self.filtered_layers.get(source_layer.name())
             if not layer:
                 continue
@@ -909,72 +945,88 @@ class VerifyAttributes2:
         self.update_progress_bar(f"Dodawanie kolumn na błędy")
 
         for layer_box in self.required_NULL_checks:
-            lay = QgsProject.instance().mapLayersByName(layer_box.currentText())[0].name()
+            lay_layer = self.layer_from_combo(layer_box)
+            if not lay_layer:
+                continue
+            lay = lay_layer.name()
             layer_name = f"Errors_{lay}"
 
             if len(QgsProject.instance().mapLayersByName(layer_name)) == 0:
                 continue
 
-            self.add_attribute_field(QgsProject.instance().mapLayersByName(layer_box.currentText())[0], "Wartości NULL")
+            self.add_attribute_field(lay_layer, "Wartości NULL")
 
         self.update_progress_bar(f"Dodawanie kolumn na błędy")
 
-        layer_zapas = QgsProject.instance().mapLayersByName(self.dlg.comboBoxZapas.currentText())[0]
-        self.add_attribute_field(layer_zapas, "intersekcjaKabel")
+        layer_zapas = self.layer_from_combo(self.dlg.comboBoxZapas)
+        if layer_zapas:
+            self.add_attribute_field(layer_zapas, "intersekcjaKabel")
         self.update_progress_bar(f"Dodawanie kolumn na błędy")
 
-        layer_mufa = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
-        self.add_attribute_field(layer_mufa, "splitterNazwaSpecyfikacja")
+        layer_mufa = self.layer_from_combo(self.dlg.comboBoxMufa)
+        if layer_mufa:
+            self.add_attribute_field(layer_mufa, "splitterNazwaSpecyfikacja")
         self.update_progress_bar(f"Dodawanie kolumn na błędy")
 
         for layer_box in self.required_typ_wlasnosci_checks:
-            lay = QgsProject.instance().mapLayersByName(layer_box.currentText())[0].name()
+            lay_layer = self.layer_from_combo(layer_box)
+            if not lay_layer:
+                continue
+            lay = lay_layer.name()
             layer_name = f"Errors_{lay}"
 
             if len(QgsProject.instance().mapLayersByName(layer_name)) == 0:
                 continue
 
-            self.add_attribute_field(QgsProject.instance().mapLayersByName(layer_box.currentText())[0], "typWłasności")
+            self.add_attribute_field(lay_layer, "typWłasności")
 
         self.update_progress_bar(f"Dodawanie kolumn na błędy")
 
-        layer_budynek = QgsProject.instance().mapLayersByName(self.dlg.comboBoxBudynek.currentText())[0]
-        self.add_attribute_field(layer_budynek, "geometriaBudynku")
+        layer_budynek = self.layer_from_combo(self.dlg.comboBoxBudynek)
+        if layer_budynek:
+            self.add_attribute_field(layer_budynek, "geometriaBudynku")
         self.update_progress_bar(f"Dodawanie kolumn na błędy")
 
-        layer_kabel = QgsProject.instance().mapLayersByName(self.dlg.comboBoxKabel.currentText())[0]
-        self.add_attribute_field(layer_kabel, "końcówkiKabla")
+        layer_kabel = self.layer_from_combo(self.dlg.comboBoxKabel)
+        if layer_kabel:
+            self.add_attribute_field(layer_kabel, "końcówkiKabla")
         self.update_progress_bar(f"Dodawanie kolumn na błędy")
 
-        layer_mufa = QgsProject.instance().mapLayersByName(self.dlg.comboBoxMufa.currentText())[0]
-        self.add_attribute_field(layer_mufa, "lokalizacjaMufy")
+        layer_mufa = self.layer_from_combo(self.dlg.comboBoxMufa)
+        if layer_mufa:
+            self.add_attribute_field(layer_mufa, "lokalizacjaMufy")
         self.update_progress_bar(f"Dodawanie kolumn na błędy")
 
-        layer_linia = QgsProject.instance().mapLayersByName(self.dlg.comboBoxLinia.currentText())[0]
-        self.add_attribute_field(layer_linia, "własnośćLinii")
+        layer_linia = self.layer_from_combo(self.dlg.comboBoxLinia)
+        if layer_linia:
+            self.add_attribute_field(layer_linia, "własnośćLinii")
         self.update_progress_bar(f"Dodawanie kolumn na błędy")
 
         for layer_box in self.required_nazwa_checks:
-            lay = QgsProject.instance().mapLayersByName(layer_box.currentText())[0].name()
+            lay_layer = self.layer_from_combo(layer_box)
+            if not lay_layer:
+                continue
+            lay = lay_layer.name()
             layer_name = f"Errors_{lay}"
 
             if len(QgsProject.instance().mapLayersByName(layer_name)) == 0:
                 continue
 
-            self.add_attribute_field(QgsProject.instance().mapLayersByName(layer_box.currentText())[0],
-                                         "duplikatyNazwy")
+            self.add_attribute_field(lay_layer, "duplikatyNazwy")
 
         self.update_progress_bar(f"Dodawanie kolumn na błędy")
 
         for layer_box in self.required_geometry_checks:
-            lay = QgsProject.instance().mapLayersByName(layer_box.currentText())[0].name()
+            lay_layer = self.layer_from_combo(layer_box)
+            if not lay_layer:
+                continue
+            lay = lay_layer.name()
             layer_name = f"Errors_{lay}"
 
             if len(QgsProject.instance().mapLayersByName(layer_name)) == 0:
                 continue
 
-            self.add_attribute_field(QgsProject.instance().mapLayersByName(layer_box.currentText())[0],
-                                         "duplikatyGeometrii")
+            self.add_attribute_field(lay_layer, "duplikatyGeometrii")
 
         self.update_progress_bar(f"Dodawanie kolumn na błędy")
 
@@ -1299,14 +1351,20 @@ class VerifyAttributes2:
 
         for box in layer_patterns:  # automatyczne wybranie warstw
             box.clear()
+            box.addItem("Brak")
             box.addItems(self.layer_names)
 
+            found = False
             for pattern in layer_patterns[box]:
                 matching_layer = next((name for name in self.layer_names
                                        if pattern.lower() in name.lower()), None)
                 if matching_layer:
                     box.setCurrentText(QgsProject.instance().mapLayersByName(matching_layer)[0].name())
+                    found = True
                     break
+
+            if not found:
+                box.setCurrentText("Brak")
 
         self.dlg.show()
         result = self.dlg.exec_()
