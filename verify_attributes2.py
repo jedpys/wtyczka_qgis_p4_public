@@ -89,7 +89,7 @@ class VerifyAttributes2:
         self.errors = []  # lista na błędy do wpisania do pliku .txt.
         self.ERRORS_DICT = {}  # słownik na nazwy błędów i błędy do wpisywania do kolumn błędów
 
-        self.filtered_layers = {}    # warstwy, które posiadają obiekty bez SW ID lub obiekty zmodyfikowane
+        self.filtered_layers = {}  # warstwy, które posiadają obiekty bez SW ID lub obiekty zmodyfikowane
         self.required_NULL_checks = {}  # słownik, gdzie klucze to warstwy, a wartości to atrybuty, gdzie sprawdzamy nulle
         self.required_typ_wlasnosci_checks = {}  # słownik z warstwami, gdzie sprawdzamy typ własności
         self.required_geometry_checks = {}  # słownik z warstwami, gdzie sprawdzamy zduplikowaną geometrię
@@ -114,7 +114,6 @@ class VerifyAttributes2:
         """
         # noinspection PyTypeChecker,PyArgumentList,PyCallByClass
         return QCoreApplication.translate('VerifyAttributes2', message)
-
 
     def add_action(
             self,
@@ -188,7 +187,6 @@ class VerifyAttributes2:
 
         return action
 
-
     def initGui(self):
         """Create the menu entries and toolbar icons inside the QGIS GUI."""
 
@@ -201,7 +199,6 @@ class VerifyAttributes2:
 
         self.first_start = True
 
-
     def unload(self):
         """Removes the plugin menu item and icon from QGIS GUI."""
         for action in self.actions:
@@ -209,7 +206,6 @@ class VerifyAttributes2:
                 self.tr(u'&VerifyAttributes2'),
                 action)
             self.iface.removeToolBarIcon(action)
-
 
     def select_output_file(self):
         filename, _filter = QFileDialog.getSaveFileName(
@@ -229,7 +225,6 @@ class VerifyAttributes2:
         layers = QgsProject.instance().mapLayersByName(name)
         return layers[0] if layers else None
 
-
     def alias_index(self, dict, attribute, fieldnames):
         '''
         alias_index
@@ -244,7 +239,6 @@ class VerifyAttributes2:
                 return lowered.index(a)
         return None
 
-
     def create_ERRORS_DICT(self):
         '''
         create_ERRORS_DICT
@@ -252,7 +246,7 @@ class VerifyAttributes2:
         '''
 
         self.progress.setMaximum(len(self.filtered_layers))
-        print(self.filtered_layers, "filtered layers")
+
         for source_layer_name, filtered_layer in self.filtered_layers.items():
             self.update_progress_bar("Tworzenie słownika błędów")
             self.ERRORS_DICT.setdefault(source_layer_name, {})
@@ -260,7 +254,6 @@ class VerifyAttributes2:
             for feature in filtered_layer.getFeatures():
                 fid = feature['fid'] if 'fid' in feature.fields().names() else feature.id()
                 self.ERRORS_DICT[source_layer_name].setdefault(f'{fid}', {})
-
 
     def create_filtered_layers(self):
         '''
@@ -273,10 +266,52 @@ class VerifyAttributes2:
 
         self.filtered_layers = {}
 
+        source_layer = self.layer_from_combo(self.dlg.comboBoxMufa)
+        mufa_layer = source_layer
+
+        v_structures_layer = None
+        for lyr in QgsProject.instance().mapLayers().values():
+            name_l = lyr.name().lower()
+            if 'v_structures' in name_l:
+                v_structures_layer = lyr
+                break
+        if v_structures_layer is None:
+            return
+
+        mufa_fieldnames = [f.name() for f in mufa_layer.fields()]
+        location_idx = self.alias_index(slownik, 'location', mufa_fieldnames)
+
+        vs_fieldnames = [f.name() for f in v_structures_layer.fields()]
+        name_idx = self.alias_index(slownik, 'name', vs_fieldnames)
+
+        id_idx = None
+        for i, f in enumerate(vs_fieldnames):
+            if f.lower() == 'fid':
+                id_idx = i
+                break
+
+        # Jeśli brakuje wymaganych indeksów, kończ sprawdzanie
+        if name_idx is None or id_idx is None or location_idx is None:
+            return
+
+        # struct_map2 jest zbiorem struktur, do których przypisana jest mufa.
+        # Obiekty ze "Struktur nadrzędnych" bez przypisanych muf nie będą sprawdzane
+        struct_map2 = set()
+        mufa_str_nadrz = [feat["Struktura nadrzędna"] for feat in mufa_layer.getFeatures()]
+
+        for s in v_structures_layer.getFeatures():
+            sid = s.attributes()[id_idx]
+            sname = s.attributes()[name_idx]
+            sname = sname.split(' (')[0]
+            if sid not in mufa_str_nadrz or sid is None:
+                continue
+            if sname:
+                struct_map2.add(sname)
+
         for layer_name in self.layer_names:
             try:
                 source = QgsProject.instance().mapLayersByName(layer_name)[0]
-                print(source, "source layer")
+
             except Exception:
                 continue
 
@@ -315,7 +350,7 @@ class VerifyAttributes2:
                     return val.strip().lower() in ('1', 'true', 'yes')
                 return bool(val)
 
-            not_nulls = set()
+
             feats = []
             struktury_nadrzedne = [
                 self.dlg.comboBoxPunkt.currentText(),
@@ -328,7 +363,8 @@ class VerifyAttributes2:
                 missing_sw = False
                 if sw_id_idx is not None:
                     sw_val = feat[sw_id_idx]
-                    missing_sw = (sw_val is None) or (str(sw_val).strip() == '') or (str(sw_val).strip().upper() == 'NULL')
+                    missing_sw = (sw_val is None) or (str(sw_val).strip() == '') or (
+                                str(sw_val).strip().upper() == 'NULL')
 
                 # warunek 2: is_updated == True
                 updated = False
@@ -336,7 +372,8 @@ class VerifyAttributes2:
                     updated = is_truthy_updated(feat[is_updated_idx])
 
                 if missing_sw or updated:
-                    if layer_name in struktury_nadrzedne and feat["Nazwa"] not in not_nulls:
+                    if layer_name in struktury_nadrzedne and feat["Nazwa"] not in struct_map2:  # fitr bez buf
+                        print(f"brak mufy, {source} {feat["fid"]}")
                         continue
                     newf = QgsFeature(mem.fields())
                     newf.setAttributes(feat.attributes())
@@ -347,8 +384,6 @@ class VerifyAttributes2:
                 mem.dataProvider().addFeatures(feats)
                 QgsProject.instance().addMapLayer(mem, False)
                 self.filtered_layers[layer_name] = mem
-
-
 
     def check_for_NULLS(self):
         '''
@@ -391,7 +426,6 @@ class VerifyAttributes2:
                                 self.errors.append(msg_null)
                                 self.error_features[layer_name]['features'].append(feature)
                                 self.error_features[layer_name]['errors'].append(msg_null)
-
 
     def check_zapas_intersects_kabel(self):
         '''
@@ -438,7 +472,6 @@ class VerifyAttributes2:
             if 'output' in lname:
                 QgsProject.instance().removeMapLayer(layer.id())
 
-
     def check_mufa(self):
         '''
         check_mufa
@@ -446,7 +479,7 @@ class VerifyAttributes2:
         oraz czy mufa znajduje się w odpowiedniej odległości od studni, szafki lub słupa
         Funkcja korzysta z tabeli v_structures, która domyślnie jest prywatna w projekcie w QGIS.
         '''
-        # Sprawdzenie strukury nadrzędnej mufy tylko dla projektu o nazwie 'map_view' 
+        # Sprawdzenie strukury nadrzędnej mufy tylko dla projektu o nazwie 'map_view'
         proj_path = QgsProject.instance().fileName() or ''
         proj_base = os.path.splitext(os.path.basename(proj_path))[0].lower() if proj_path else ''
         if proj_base != 'map_view':
@@ -578,7 +611,7 @@ class VerifyAttributes2:
             obj_type = None
             base_key = tgt_name_full
             if '(' in tgt_name_full and ')' in tgt_name_full and tgt_name_full.rfind('(') < tgt_name_full.rfind(')'):
-                obj_type = tgt_name_full[tgt_name_full.rfind('(')+1:tgt_name_full.rfind(')')].strip().lower()
+                obj_type = tgt_name_full[tgt_name_full.rfind('(') + 1:tgt_name_full.rfind(')')].strip().lower()
                 base_key = tgt_name_full[:tgt_name_full.rfind('(')].strip()
 
             if obj_type:
@@ -605,7 +638,54 @@ class VerifyAttributes2:
                 self.error_features[original_layer_name]['features'].append(feature)
                 self.error_features[original_layer_name]['errors'].append(msg_location)
                 self.errors.append(msg_location)
-    
+
+
+    def check_studnia_slup_address(self):
+
+        studnia_l = self.layer_from_combo(self.dlg.comboBoxStudnia)
+        slup_l = self.layer_from_combo(self.dlg.comboBoxSlup)
+        zapas_l = self.layer_from_combo(self.dlg.comboBoxZapas)
+        mufa_l = self.layer_from_combo(self.dlg.comboBoxMufa)
+
+        studnia_layer = self.filtered_layers.get(studnia_l.name())
+        slup_layer = self.filtered_layers.get(slup_l.name())
+        zapas_layer = self.filtered_layers.get(zapas_l.name())
+        mufa_layer = self.filtered_layers.get(mufa_l.name())
+
+
+        correct_features = []
+
+        for layer in [zapas_l, mufa_l]:
+            for feat in layer.getFeatures():
+                fieldnames = [field.name() for field in layer.fields()]
+                fkh_structure = self.alias_index(slownik, "location", fieldnames)
+                if feat[fkh_structure]:
+                    correct_features.append(feat["fid"])
+        print(correct_features)
+
+        for layer in [studnia_layer, slup_layer]:
+            print(layer)
+            for feat in layer.getFeatures():
+                fieldnames = [field.name() for field in layer.fields()]
+                fk_address = self.alias_index(slownik, "street_name", fieldnames)
+                name = self.alias_index(slownik, "name", fieldnames)
+                print(feat[name])
+                if not feat[fk_address] and feat[name] in correct_features:
+                    print(feat[fk_address])
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     def check_typ_wlasnosci(self):
         '''
         check_typ_wlasnosci
@@ -639,7 +719,6 @@ class VerifyAttributes2:
                     self.error_features[original_layer_name]['errors'].append(msg)
                     self.errors.append(msg)
 
-
     def check_budynek(self):
         '''
         check_budynek
@@ -668,19 +747,21 @@ class VerifyAttributes2:
                 if geom[0] != geom[len(geom) - 1]:
                     msg_budynek_geom = (f"Polilinia budynku nie zamyka się: Punkt początkowy {geom[0]},"
                                         f" Punkt końcowy: {geom[len(geom) - 1]}\n  |  {original_layer_name}  |  fid: {feature["fid"]}\n")
-                    self.ERRORS_DICT[f'{original_layer_name}'][f'{feature["fid"]}']['geometriaBudynku'] = msg_budynek_geom
+                    self.ERRORS_DICT[f'{original_layer_name}'][f'{feature["fid"]}'][
+                        'geometriaBudynku'] = msg_budynek_geom
                     self.errors.append(msg_budynek_geom)
                     self.error_features[original_layer_name]['features'].append(feature)
                     self.error_features[original_layer_name]['errors'].append(msg_budynek_geom)
 
 
             else:
-                msg_budynek_unknown_geom = (f"Nieprzewidziany typ geometrii.  |  {original_layer_name}  |  fid: {feature["fid"]}\n")
-                self.ERRORS_DICT[f'{original_layer_name}'][f'{feature["fid"]}']['geometriaBudynku'] = msg_budynek_unknown_geom
+                msg_budynek_unknown_geom = (
+                    f"Nieprzewidziany typ geometrii.  |  {original_layer_name}  |  fid: {feature["fid"]}\n")
+                self.ERRORS_DICT[f'{original_layer_name}'][f'{feature["fid"]}'][
+                    'geometriaBudynku'] = msg_budynek_unknown_geom
                 self.errors.append(msg_budynek_unknown_geom)
                 self.error_features[original_layer_name]['features'].append(feature)
                 self.error_features[original_layer_name]['errors'].append(msg_budynek_unknown_geom)
-
 
     def check_kabel_endpoints(self):
         '''
@@ -697,7 +778,8 @@ class VerifyAttributes2:
         layer_studnia = self.layer_from_combo(self.dlg.comboBoxStudnia)
         layer_slup = self.layer_from_combo(self.dlg.comboBoxSlup)  # poprawka: właściwy combobox
 
-        endpoints_layers = [l for l in [layer_mufa, layer_szafka, layer_punkt_dostepowy, layer_studnia, layer_slup] if l]
+        endpoints_layers = [l for l in [layer_mufa, layer_szafka, layer_punkt_dostepowy, layer_studnia, layer_slup] if
+                            l]
 
         if not layer_kabel or not endpoints_layers:
             return
@@ -718,7 +800,6 @@ class VerifyAttributes2:
                 except Exception:
                     continue
                 correct_endpoints.add((round(pt.x(), 6), round(pt.y(), 6)))
-
 
         self.progress.setMaximum(layer_kabel.featureCount())
 
@@ -746,7 +827,6 @@ class VerifyAttributes2:
                     self.errors.append(msg_endpoints + f"  |  {original_kabel_name}  |  fid: {kabel['fid']}\n")
                     self.error_features[original_kabel_name]['features'].append(kabel)
                     self.error_features[original_kabel_name]['errors'].append(msg_endpoints)
-
 
     def check_linia_wlasnosc(self):
         source_linia = self.layer_from_combo(self.dlg.comboBoxLinia)
@@ -778,8 +858,7 @@ class VerifyAttributes2:
                 except Exception:
                     continue
 
-                correct_endpoints.update({(round(pt.x(), 6), round(pt.y(), 6)) : feat['upc_ownership_type']})
-
+                correct_endpoints.update({(round(pt.x(), 6), round(pt.y(), 6)): feat['upc_ownership_type']})
 
         self.progress.setMaximum(layer_linia.featureCount())
 
@@ -802,16 +881,17 @@ class VerifyAttributes2:
                 start_t = (round(start_pt.x(), 6), round(start_pt.y(), 6))
                 end_t = (round(end_pt.x(), 6), round(end_pt.y(), 6))
                 if (start_t in correct_endpoints and end_t in correct_endpoints):
-                    if correct_endpoints[start_t] == correct_endpoints[end_t] :
-                        if correct_endpoints[start_t] != linia['upc_ownership_type'] and linia['upc_ownership_type'] != 'Dzierżawiona':
+                    if correct_endpoints[start_t] == correct_endpoints[end_t]:
+                        if correct_endpoints[start_t] != linia['upc_ownership_type'] and linia[
+                            'upc_ownership_type'] != 'Dzierżawiona':
                             msg_endpoints = (f"Zły typ własności linii napowietrznej."
                                              f" Własność słupów: {correct_endpoints[start_t]}, "
                                              f"Własność linii: {linia['upc_ownership_type']}")
-                            self.ERRORS_DICT[f'{original_linia_name}'][f'{linia["fid"]}']['własnośćLinii'] = msg_endpoints
+                            self.ERRORS_DICT[f'{original_linia_name}'][f'{linia["fid"]}'][
+                                'własnośćLinii'] = msg_endpoints
                             self.errors.append(msg_endpoints + f"  |  {original_linia_name}  | fid: {linia['fid']}\n")
                             self.error_features[original_linia_name]['features'].append(linia)
                             self.error_features[original_linia_name]['errors'].append(msg_endpoints)
-
 
     def check_nazwa_duplicates(self):
         '''
@@ -856,7 +936,6 @@ class VerifyAttributes2:
                 else:
                     name_dict[name] = {"fid": feature["fid"]}
 
-
     def check_duplicate_geometries(self):
         '''
         check_duplicate_geometries
@@ -900,7 +979,6 @@ class VerifyAttributes2:
                 else:
                     geometry_dict[geom_wkt] = {"fid": feature["fid"]}
 
-
     def write_results(self):
         '''
         write_results
@@ -914,7 +992,6 @@ class VerifyAttributes2:
             for line in self.errors:
                 self.update_progress_bar(f"Zapisywanie błędów do pliku")
                 file.write(line)
-
 
     def add_attribute_field(self, lay, attribute_string):
         '''
@@ -931,7 +1008,6 @@ class VerifyAttributes2:
             area_field = QgsField(attribute_string, QVariant.String)
             provider.addAttributes([area_field])
             error_layer.updateFields()
-
 
     def add_error_columns(self):
         '''
@@ -1055,7 +1131,6 @@ class VerifyAttributes2:
             except Exception:
                 continue
 
-
     def populate_error_columns(self):
         '''
         populate_error_columns
@@ -1097,7 +1172,6 @@ class VerifyAttributes2:
                                 except Exception:
                                     continue
 
-
     def update_progress_bar(self, message):
         '''
         update_progress_bar
@@ -1110,7 +1184,6 @@ class VerifyAttributes2:
         iface.messageBar().pushWidget(self.progressMessageBar, Qgis.Info)
         self.progress.setValue(self.progress.value() + 1)
         iface.messageBar().clearWidgets()
-
 
     def delete_empty_error_columns(self):
         '''
@@ -1130,7 +1203,7 @@ class VerifyAttributes2:
                 idx = layer.fields().indexOf(column)
                 if idx != -1:
                     all_null = True
-                    features =  layer.getFeatures()
+                    features = layer.getFeatures()
                     for feat in features:
                         feat = feat[idx]
                         if feat:
@@ -1141,7 +1214,6 @@ class VerifyAttributes2:
                         dp = layer.dataProvider()
                         dp.deleteAttributes([idx])
                         layer.updateFields()
-
 
     def create_error_layers(self):
         self.progress.setMaximum(len(self.error_features))
@@ -1249,7 +1321,8 @@ class VerifyAttributes2:
 
             QgsProject.instance().addMapLayer(error_layer, False)
 
-            def find_and_insert_layer(node, source_id, error_layer):  # Wstawia warstwę bezpośrednio pod warstwę źródłową w drzewie warstw
+            def find_and_insert_layer(node, source_id,
+                                      error_layer):  # Wstawia warstwę bezpośrednio pod warstwę źródłową w drzewie warstw
                 if isinstance(node, QgsLayerTreeLayer):
                     if node.layer().id() == source_id:
                         parent = node.parent()
@@ -1267,7 +1340,6 @@ class VerifyAttributes2:
                 root.addLayer(error_layer)
 
             error_layer.triggerRepaint()
-
 
     def run(self):
         if self.first_start == True:
@@ -1341,7 +1413,6 @@ class VerifyAttributes2:
             self.dlg.comboBoxSlup
         }
 
-
         root = QgsProject.instance().layerTreeRoot()
         for group_str in groups:
             group = root.findGroup(group_str)
@@ -1389,6 +1460,7 @@ class VerifyAttributes2:
             self.add_error_columns()
             self.populate_error_columns()
             self.delete_empty_error_columns()
+            # self.check_studnia_slup_address()
             # self.write_results()
 
             self.progress.setMaximum(1)
