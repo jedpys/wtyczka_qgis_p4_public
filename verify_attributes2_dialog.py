@@ -42,3 +42,160 @@ class VerifyAttributes2Dialog(QtWidgets.QDialog, FORM_CLASS):
         # http://qt-project.org/doc/qt-4.8/designer-using-a-ui-file.html
         # #widgets-and-dialogs-with-auto-connect
         self.setupUi(self)
+
+    # def get_layer_patterns(self):
+    #     layer_patterns = {
+    #         self.comboBoxZapas: ['Zapas światłowodowy'],
+    #         self.comboBoxKabel: ['Kabel światłowodowy'],
+    #         self.comboBoxMufa: ['Mufa'],
+    #         self.comboBoxPunkt: ['Punkt dostępowy'],
+    #         self.comboBoxSzafka: ['Szafka'],
+    #         self.comboBoxStudnia: ['Studnia'],
+    #         self.comboBoxWykop: ['Wykop'],
+    #         self.comboBoxLinia: ['Linia napowietrzna'],
+    #         self.comboBoxBudynek: ['Budynek'],
+    #         self.comboBoxSlup: ['Słup'],
+    #         self.comboBoxRozgaleznik: ['Rozgałęźnik optyczny']
+    #     }
+    #     return layer_patterns
+
+    def get_required_NULL_checks(self):
+        required_NULL_checks = {
+            self.comboBoxZapas: ['length', 'location'],
+            self.comboBoxKabel: ['spec_id', 'route_length', 'owner_type', 'owner'],
+            self.comboBoxMufa: ['location', 'spec_id', 'owner_type', 'owner'],
+            self.comboBoxPunkt: ['spec_id'],
+            self.comboBoxSzafka: ['spec_id', 'name', 'owner_type', 'owner', 'street_name'],
+            self.comboBoxStudnia: ['spec_id', 'owner_type', 'owner', 'street_name'],
+            self.comboBoxWykop: ['measured_length', 'owner_type', 'owner', 'type'],
+            self.comboBoxLinia: ['measured_length', 'owner_type', 'owner'],
+            self.comboBoxSlup: ['owner_type', 'owner', 'street_name'],
+            self.comboBoxRozgaleznik: ['fkh_owner']
+        }
+        return required_NULL_checks
+
+    def get_required_typ_wlasnosci_checks(self):
+        required_typ_wlasnosci_checks = {
+            self.comboBoxKabel,
+            self.comboBoxMufa,
+            self.comboBoxSzafka,
+            self.comboBoxStudnia,
+            self.comboBoxWykop,
+            self.comboBoxLinia
+        }
+        return required_typ_wlasnosci_checks
+
+
+    def get_required_nazwa_checks(self):
+        required_nazwa_checks = {
+            self.comboBoxKabel,
+            self.comboBoxSzafka,
+            self.comboBoxStudnia,
+            self.comboBoxPunkt,
+            self.comboBoxSlup
+        }
+        return required_nazwa_checks
+
+    def get_required_geometry_checks(self):
+        required_geometry_checks = {
+            self.comboBoxZapas,
+            self.comboBoxKabel,
+            self.comboBoxMufa,
+            self.comboBoxPunkt,
+            self.comboBoxSzafka,
+            self.comboBoxStudnia,
+            self.comboBoxWykop,
+            self.comboBoxLinia,
+            self.comboBoxSlup
+        }
+        return required_geometry_checks
+
+    for layer in list(QgsProject.instance().mapLayers().values()):
+        lname = layer.name().lower()
+        if ('errors' in lname) or ('noswid' in lname):
+            QgsProject.instance().removeMapLayer(layer.id())
+
+    iface.mapCanvas().refresh()
+
+    layer_patterns = {
+        self.dlg.comboBoxZapas: ['Zapas światłowodowy'],
+        self.dlg.comboBoxKabel: ['Kabel światłowodowy'],
+        self.dlg.comboBoxMufa: ['Mufa'],
+        self.dlg.comboBoxPunkt: ['Punkt dostępowy'],
+        self.dlg.comboBoxSzafka: ['Szafka'],
+        self.dlg.comboBoxStudnia: ['Studnia'],
+        self.dlg.comboBoxWykop: ['Wykop'],
+        self.dlg.comboBoxLinia: ['Linia napowietrzna'],
+        self.dlg.comboBoxBudynek: ['Budynek'],
+        self.dlg.comboBoxSlup: ['Słup'],
+        self.dlg.comboBoxRozgaleznik: ['Rozgałęźnik optyczny']
+    }
+
+    for comboBox in layer_patterns:
+        comboBox.setDisabled(True)
+
+    # self.required_NULL_checks = {
+    #     self.dlg.comboBoxZapas: ['length', 'location'],
+    #     self.dlg.comboBoxKabel: ['spec_id', 'route_length', 'owner_type', 'owner'],
+    #     self.dlg.comboBoxMufa: ['location', 'spec_id', 'owner_type', 'owner'],
+    #     self.dlg.comboBoxPunkt: ['spec_id'],
+    #     self.dlg.comboBoxSzafka: ['spec_id', 'name', 'owner_type', 'owner', 'street_name'],
+    #     self.dlg.comboBoxStudnia: ['spec_id', 'owner_type', 'owner', 'street_name'],
+    #     self.dlg.comboBoxWykop: ['measured_length', 'owner_type', 'owner', 'type'],
+    #     self.dlg.comboBoxLinia: ['measured_length', 'owner_type', 'owner'],
+    #     self.dlg.comboBoxSlup: ['owner_type', 'owner', 'street_name'],
+    #     self.dlg.comboBoxRozgaleznik: ['fkh_owner']
+    # }
+
+    # self.required_typ_wlasnosci_checks = {
+    #     self.dlg.comboBoxKabel,
+    #     self.dlg.comboBoxMufa,
+    #     self.dlg.comboBoxSzafka,
+    #     self.dlg.comboBoxStudnia,
+    #     self.dlg.comboBoxWykop,
+    #     self.dlg.comboBoxLinia
+    # }
+    #
+    # self.required_nazwa_checks = {
+    #     self.dlg.comboBoxKabel,
+    #     self.dlg.comboBoxSzafka,
+    #     self.dlg.comboBoxStudnia,
+    #     self.dlg.comboBoxPunkt,
+    #     self.dlg.comboBoxSlup
+    # }
+    #
+    # self.required_geometry_checks = {
+    #     self.dlg.comboBoxZapas,
+    #     self.dlg.comboBoxKabel,
+    #     self.dlg.comboBoxMufa,
+    #     self.dlg.comboBoxPunkt,
+    #     self.dlg.comboBoxSzafka,
+    #     self.dlg.comboBoxStudnia,
+    #     self.dlg.comboBoxWykop,
+    #     self.dlg.comboBoxLinia,
+    #     self.dlg.comboBoxSlup
+    # }
+
+    root = QgsProject.instance().layerTreeRoot()
+    for group_str in groups:
+        group = root.findGroup(group_str)
+        if group is not None:
+            for child in group.children():
+                self.layer_names.append(child.name())
+
+    for box in layer_patterns:  # automatyczne wybranie warstw
+        box.clear()
+        box.addItem("Brak")
+        box.addItems(self.layer_names)
+
+        found = False
+        for pattern in layer_patterns[box]:
+            matching_layer = next((name for name in self.layer_names
+                                   if pattern.lower() in name.lower()), None)
+            if matching_layer:
+                box.setCurrentText(QgsProject.instance().mapLayersByName(matching_layer)[0].name())
+                found = True
+                break
+
+        if not found:
+            box.setCurrentText("Brak")

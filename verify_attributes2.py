@@ -308,6 +308,7 @@ class VerifyAttributes2:
             if sname:
                 struct_map2.add(sname)
 
+
         for layer_name in self.layer_names:
             try:
                 source = QgsProject.instance().mapLayersByName(layer_name)[0]
@@ -372,8 +373,7 @@ class VerifyAttributes2:
                     updated = is_truthy_updated(feat[is_updated_idx])
 
                 if missing_sw or updated:
-                    if layer_name in struktury_nadrzedne and feat["Nazwa"] not in struct_map2:  # fitr bez buf
-                        print(f"brak mufy, {source} {feat["fid"]}")
+                    if layer_name in struktury_nadrzedne and feat["Nazwa"] not in struct_map2:  # fitr obiketów nadrzędnych bez muf
                         continue
                     newf = QgsFeature(mem.fields())
                     newf.setAttributes(feat.attributes())
@@ -384,6 +384,7 @@ class VerifyAttributes2:
                 mem.dataProvider().addFeatures(feats)
                 QgsProject.instance().addMapLayer(mem, False)
                 self.filtered_layers[layer_name] = mem
+        print(self.filtered_layers)
 
     def check_for_NULLS(self):
         '''
@@ -427,6 +428,7 @@ class VerifyAttributes2:
                                 self.error_features[layer_name]['features'].append(feature)
                                 self.error_features[layer_name]['errors'].append(msg_null)
 
+
     def check_zapas_intersects_kabel(self):
         '''
         check_zapas_intersects_kabel
@@ -436,10 +438,12 @@ class VerifyAttributes2:
         source_zapas = self.layer_from_combo(self.dlg.comboBoxZapas)
         source_kabel = self.layer_from_combo(self.dlg.comboBoxKabel)
         if source_zapas is None or source_kabel is None:
+            error = "Nie znaleziono warstwy zapasu lub warstwy kabla"
+            self.errors.append(error)
             return
         layer_zapas = self.filtered_layers.get(source_zapas.name())
         if not layer_zapas:
-            return
+            return  # Jeśli nie ma elementów do sprawdzenia funkcja to koniec działania funkcji
         original_zapas_name = source_zapas.name()
 
         params = {
@@ -472,6 +476,7 @@ class VerifyAttributes2:
             if 'output' in lname:
                 QgsProject.instance().removeMapLayer(layer.id())
 
+
     def check_mufa(self):
         '''
         check_mufa
@@ -487,10 +492,12 @@ class VerifyAttributes2:
 
         source_layer = self.layer_from_combo(self.dlg.comboBoxMufa)
         if source_layer is None:
+            error = "Nie znaleziono warstwy muf"
+            self.errors.append(error)
             return
         layer = self.filtered_layers.get(source_layer.name())
         if not layer:
-            return
+            return  # Jeśli nie ma elementów do sprawdzenia funkcja to koniec działania funkcji
 
         original_layer_name = source_layer.name()
         self.progress.setMaximum(layer.featureCount())
@@ -640,52 +647,6 @@ class VerifyAttributes2:
                 self.errors.append(msg_location)
 
 
-    def check_studnia_slup_address(self):
-
-        studnia_l = self.layer_from_combo(self.dlg.comboBoxStudnia)
-        slup_l = self.layer_from_combo(self.dlg.comboBoxSlup)
-        zapas_l = self.layer_from_combo(self.dlg.comboBoxZapas)
-        mufa_l = self.layer_from_combo(self.dlg.comboBoxMufa)
-
-        studnia_layer = self.filtered_layers.get(studnia_l.name())
-        slup_layer = self.filtered_layers.get(slup_l.name())
-        zapas_layer = self.filtered_layers.get(zapas_l.name())
-        mufa_layer = self.filtered_layers.get(mufa_l.name())
-
-
-        correct_features = []
-
-        for layer in [zapas_l, mufa_l]:
-            for feat in layer.getFeatures():
-                fieldnames = [field.name() for field in layer.fields()]
-                fkh_structure = self.alias_index(slownik, "location", fieldnames)
-                if feat[fkh_structure]:
-                    correct_features.append(feat["fid"])
-        print(correct_features)
-
-        for layer in [studnia_layer, slup_layer]:
-            print(layer)
-            for feat in layer.getFeatures():
-                fieldnames = [field.name() for field in layer.fields()]
-                fk_address = self.alias_index(slownik, "street_name", fieldnames)
-                name = self.alias_index(slownik, "name", fieldnames)
-                print(feat[name])
-                if not feat[fk_address] and feat[name] in correct_features:
-                    print(feat[fk_address])
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     def check_typ_wlasnosci(self):
         '''
         check_typ_wlasnosci
@@ -727,11 +688,13 @@ class VerifyAttributes2:
 
         source_layer = self.layer_from_combo(self.dlg.comboBoxBudynek)
         if source_layer is None:
+            error = "Nie znaleziono warstwy budynków"
+            self.errors.append(error)
             return
 
         layer = self.filtered_layers.get(source_layer.name())
         if not layer:
-            return
+            return  # Jeśli nie ma elementów do sprawdzenia funkcja to koniec działania funkcji
 
         original_layer_name = source_layer.name()
 
@@ -828,6 +791,7 @@ class VerifyAttributes2:
                     self.error_features[original_kabel_name]['features'].append(kabel)
                     self.error_features[original_kabel_name]['errors'].append(msg_endpoints)
 
+
     def check_linia_wlasnosc(self):
         source_linia = self.layer_from_combo(self.dlg.comboBoxLinia)
         if source_linia is None:
@@ -880,6 +844,9 @@ class VerifyAttributes2:
                 end_pt = part[-1]
                 start_t = (round(start_pt.x(), 6), round(start_pt.y(), 6))
                 end_t = (round(end_pt.x(), 6), round(end_pt.y(), 6))
+
+                # Sprawdzenie, czy początek i koniec linii są na właściwych obiektach
+                # i czy typ własności tych obiektów jest ze sobą zgodny
                 if (start_t in correct_endpoints and end_t in correct_endpoints):
                     if correct_endpoints[start_t] == correct_endpoints[end_t]:
                         if correct_endpoints[start_t] != linia['upc_ownership_type'] and linia[
@@ -910,14 +877,14 @@ class VerifyAttributes2:
                 continue
             original_layer_name = source_layer.name()
             fieldnames = [field.name() for field in layer.fields()]
-            attribute = self.alias_index(slownik, 'name', fieldnames)
+            nazwa_idx = self.alias_index(slownik, 'name', fieldnames)
 
             self.update_progress_bar(f"Sprawdzanie zduplikowanych nazw w warstwie {original_layer_name}")
 
             name_dict = {}
 
             for feature in layer.getFeatures():
-                name = feature[attribute]
+                name = feature[nazwa_idx]
                 if not name:
                     continue
 
@@ -1345,6 +1312,7 @@ class VerifyAttributes2:
         if self.first_start == True:
             self.first_start = False
             self.dlg = VerifyAttributes2Dialog()
+            self.required_NULL_checks = self.dlg.get_required_NULL_checks()
             self.dlg.pushButton.clicked.connect(self.select_output_file)
 
         for layer in list(QgsProject.instance().mapLayers().values()):
@@ -1371,47 +1339,6 @@ class VerifyAttributes2:
         for comboBox in layer_patterns:
             comboBox.setDisabled(True)
 
-        self.required_NULL_checks = {
-            self.dlg.comboBoxZapas: ['length', 'location'],
-            self.dlg.comboBoxKabel: ['spec_id', 'route_length', 'owner_type', 'owner'],
-            self.dlg.comboBoxMufa: ['location', 'spec_id', 'owner_type', 'owner'],
-            self.dlg.comboBoxPunkt: ['spec_id'],
-            self.dlg.comboBoxSzafka: ['spec_id', 'name', 'owner_type', 'owner', 'street_name'],
-            self.dlg.comboBoxStudnia: ['spec_id', 'owner_type', 'owner', 'street_name'],
-            self.dlg.comboBoxWykop: ['measured_length', 'owner_type', 'owner', 'type'],
-            self.dlg.comboBoxLinia: ['measured_length', 'owner_type', 'owner'],
-            self.dlg.comboBoxSlup: ['owner_type', 'owner', 'street_name'],
-            self.dlg.comboBoxRozgaleznik: ['fkh_owner']
-        }
-
-        self.required_typ_wlasnosci_checks = {
-            self.dlg.comboBoxKabel,
-            self.dlg.comboBoxMufa,
-            self.dlg.comboBoxSzafka,
-            self.dlg.comboBoxStudnia,
-            self.dlg.comboBoxWykop,
-            self.dlg.comboBoxLinia
-        }
-
-        self.required_nazwa_checks = {
-            self.dlg.comboBoxKabel,
-            self.dlg.comboBoxSzafka,
-            self.dlg.comboBoxStudnia,
-            self.dlg.comboBoxPunkt,
-            self.dlg.comboBoxSlup
-        }
-
-        self.required_geometry_checks = {
-            self.dlg.comboBoxZapas,
-            self.dlg.comboBoxKabel,
-            self.dlg.comboBoxMufa,
-            self.dlg.comboBoxPunkt,
-            self.dlg.comboBoxSzafka,
-            self.dlg.comboBoxStudnia,
-            self.dlg.comboBoxWykop,
-            self.dlg.comboBoxLinia,
-            self.dlg.comboBoxSlup
-        }
 
         root = QgsProject.instance().layerTreeRoot()
         for group_str in groups:
@@ -1445,6 +1372,7 @@ class VerifyAttributes2:
             self.error_features = {}
             self.create_filtered_layers()
             self.create_ERRORS_DICT()
+            # self.check_punkt_dostepowy_adres()
             self.check_for_NULLS()
             self.check_zapas_intersects_kabel()
             self.check_mufa()
