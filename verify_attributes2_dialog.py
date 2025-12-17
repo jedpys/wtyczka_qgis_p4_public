@@ -26,6 +26,9 @@ import os
 
 from qgis.PyQt import uic
 from qgis.PyQt import QtWidgets
+from qgis.core import QgsProject
+from qgis.utils import iface
+from .dictionaries import groups
 
 # This loads your .ui file so that PyQt can populate your plugin with the elements from Qt Designer
 FORM_CLASS, _ = uic.loadUiType(os.path.join(
@@ -94,6 +97,58 @@ class VerifyAttributes2Dialog(QtWidgets.QDialog, FORM_CLASS):
             self.comboBoxSlup
         }
         return required_geometry_checks
+
+    def initialize_layers_and_comboboxes(self):
+        for layer in list(QgsProject.instance().mapLayers().values()):
+            lname = layer.name().lower()
+            if ('errors' in lname) or ('noswid' in lname):
+                QgsProject.instance().removeMapLayer(layer.id())
+
+        iface.mapCanvas().refresh()
+
+        layer_patterns = {
+            self.comboBoxZapas: ['Zapas światłowodowy'],
+            self.comboBoxKabel: ['Kabel światłowodowy'],
+            self.comboBoxMufa: ['Mufa'],
+            self.comboBoxPunkt: ['Punkt dostępowy'],
+            self.comboBoxSzafka: ['Szafka'],
+            self.comboBoxStudnia: ['Studnia'],
+            self.comboBoxWykop: ['Wykop'],
+            self.comboBoxLinia: ['Linia napowietrzna'],
+            self.comboBoxBudynek: ['Budynek'],
+            self.comboBoxSlup: ['Słup'],
+            self.comboBoxRozgaleznik: ['Rozgałęźnik optyczny']
+        }
+
+        for comboBox in layer_patterns:
+            comboBox.setDisabled(True)
+
+        layer_names = []
+        root = QgsProject.instance().layerTreeRoot()
+        for group_str in groups:
+            group = root.findGroup(group_str)
+            if group is not None:
+                for child in group.children():
+                    layer_names.append(child.name())
+        for box in layer_patterns:  # automatyczne wybranie warstw
+            box.clear()
+            box.addItem("Brak")
+            box.addItems(layer_names)
+
+            found = False
+            for pattern in layer_patterns[box]:
+                matching_layer = next((name for name in layer_names
+                                       if pattern.lower() in name.lower()), None)
+                if matching_layer:
+                    box.setCurrentText(QgsProject.instance().mapLayersByName(matching_layer)[0].name())
+                    found = True
+                    break
+
+            if not found:
+                box.setCurrentText("Brak")
+
+        return layer_names
+
 
 
 

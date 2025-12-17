@@ -1318,55 +1318,8 @@ class VerifyAttributes2:
             self.required_geometry_checks = self.dlg.get_required_geometry_checks()
             self.dlg.pushButton.clicked.connect(self.select_output_file)
 
-        for layer in list(QgsProject.instance().mapLayers().values()):
-            lname = layer.name().lower()
-            if ('errors' in lname) or ('noswid' in lname):
-                QgsProject.instance().removeMapLayer(layer.id())
 
-        iface.mapCanvas().refresh()
-
-        layer_patterns = {
-            self.dlg.comboBoxZapas: ['Zapas światłowodowy'],
-            self.dlg.comboBoxKabel: ['Kabel światłowodowy'],
-            self.dlg.comboBoxMufa: ['Mufa'],
-            self.dlg.comboBoxPunkt: ['Punkt dostępowy'],
-            self.dlg.comboBoxSzafka: ['Szafka'],
-            self.dlg.comboBoxStudnia: ['Studnia'],
-            self.dlg.comboBoxWykop: ['Wykop'],
-            self.dlg.comboBoxLinia: ['Linia napowietrzna'],
-            self.dlg.comboBoxBudynek: ['Budynek'],
-            self.dlg.comboBoxSlup: ['Słup'],
-            self.dlg.comboBoxRozgaleznik: ['Rozgałęźnik optyczny']
-        }
-
-        for comboBox in layer_patterns:
-            comboBox.setDisabled(True)
-
-
-        root = QgsProject.instance().layerTreeRoot()
-        for group_str in groups:
-            group = root.findGroup(group_str)
-            if group is not None:
-                for child in group.children():
-                    self.layer_names.append(child.name())
-
-        for box in layer_patterns:  # automatyczne wybranie warstw
-            box.clear()
-            box.addItem("Brak")
-            box.addItems(self.layer_names)
-
-            found = False
-            for pattern in layer_patterns[box]:
-                matching_layer = next((name for name in self.layer_names
-                                       if pattern.lower() in name.lower()), None)
-                if matching_layer:
-                    box.setCurrentText(QgsProject.instance().mapLayersByName(matching_layer)[0].name())
-                    found = True
-                    break
-
-            if not found:
-                box.setCurrentText("Brak")
-
+        self.layer_names = self.dlg.initialize_layers_and_comboboxes()
         self.dlg.show()
         result = self.dlg.exec_()
         if result:
