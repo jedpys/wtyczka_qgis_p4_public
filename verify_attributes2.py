@@ -1313,6 +1313,9 @@ class VerifyAttributes2:
             self.first_start = False
             self.dlg = VerifyAttributes2Dialog()
             self.required_NULL_checks = self.dlg.get_required_NULL_checks()
+            self.required_typ_wlasnosci_checks = self.dlg.get_required_typ_wlasnosci_checks()
+            self.required_nazwa_checks = self.dlg.get_required_nazwa_checks()
+            self.required_geometry_checks = self.dlg.get_required_geometry_checks()
             self.dlg.pushButton.clicked.connect(self.select_output_file)
 
         for layer in list(QgsProject.instance().mapLayers().values()):
