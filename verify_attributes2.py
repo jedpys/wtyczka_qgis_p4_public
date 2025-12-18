@@ -266,49 +266,6 @@ class VerifyAttributes2:
 
         self.filtered_layers = {}
 
-        source_layer = self.layer_from_combo(self.dlg.comboBoxMufa)
-        mufa_layer = source_layer
-
-        v_structures_layer = None
-        for lyr in QgsProject.instance().mapLayers().values():
-            name_l = lyr.name().lower()
-            if 'v_structures' in name_l:
-                v_structures_layer = lyr
-                break
-        if v_structures_layer is None:
-            return
-
-        mufa_fieldnames = [f.name() for f in mufa_layer.fields()]
-        location_idx = self.alias_index(slownik, 'location', mufa_fieldnames)
-
-        vs_fieldnames = [f.name() for f in v_structures_layer.fields()]
-        name_idx = self.alias_index(slownik, 'name', vs_fieldnames)
-
-        id_idx = None
-        for i, f in enumerate(vs_fieldnames):
-            if f.lower() == 'fid':
-                id_idx = i
-                break
-
-        # Jeśli brakuje wymaganych indeksów, kończ sprawdzanie
-        if name_idx is None or id_idx is None or location_idx is None:
-            return
-
-        # struct_map2 jest zbiorem struktur, do których przypisana jest mufa.
-        # Obiekty ze "Struktur nadrzędnych" bez przypisanych muf nie będą sprawdzane
-        struct_map2 = set()
-        mufa_str_nadrz = [feat["Struktura nadrzędna"] for feat in mufa_layer.getFeatures()]
-
-        for s in v_structures_layer.getFeatures():
-            sid = s.attributes()[id_idx]
-            sname = s.attributes()[name_idx]
-            sname = sname.split(' (')[0]
-            if sid not in mufa_str_nadrz or sid is None:
-                continue
-            if sname:
-                struct_map2.add(sname)
-
-
         for layer_name in self.layer_names:
             try:
                 source = QgsProject.instance().mapLayersByName(layer_name)[0]
@@ -353,12 +310,6 @@ class VerifyAttributes2:
 
 
             feats = []
-            struktury_nadrzedne = [
-                self.dlg.comboBoxPunkt.currentText(),
-                self.dlg.comboBoxSzafka.currentText(),
-                self.dlg.comboBoxStudnia.currentText(),
-                self.dlg.comboBoxSlup.currentText()
-            ]
             for feat in source.getFeatures():
                 # warunek 1: brak sw_id (NULL/puste/"NULL")
                 missing_sw = False
@@ -373,8 +324,6 @@ class VerifyAttributes2:
                     updated = is_truthy_updated(feat[is_updated_idx])
 
                 if missing_sw or updated:
-                    if layer_name in struktury_nadrzedne and feat["Nazwa"] not in struct_map2:  # fitr obiketów nadrzędnych bez muf
-                        continue
                     newf = QgsFeature(mem.fields())
                     newf.setAttributes(feat.attributes())
                     newf.setGeometry(feat.geometry())
@@ -384,7 +333,7 @@ class VerifyAttributes2:
                 mem.dataProvider().addFeatures(feats)
                 QgsProject.instance().addMapLayer(mem, False)
                 self.filtered_layers[layer_name] = mem
-        print(self.filtered_layers)
+
 
     def check_for_NULLS(self):
         '''
@@ -405,6 +354,7 @@ class VerifyAttributes2:
             layer_name = source_layer.name()
             fieldnames = [field.name() for field in filtered_layer.fields()]
             fieldnames_alias = [field.alias() for field in filtered_layer.fields()]
+            print(fieldnames, fieldnames_alias)
 
             for attribute_to_check in self.required_NULL_checks.get(layer_to_check):
                 attribute = self.alias_index(slownik, attribute_to_check, fieldnames)
@@ -412,6 +362,14 @@ class VerifyAttributes2:
                     msg_dopasowanie = f"Brak dopasowania: {attribute_to_check}  |  {fieldnames_alias}  |  {layer_name}\n"
                     self.errors.append(msg_dopasowanie)
                 else:
+                    proj_path = QgsProject.instance().fileName() or ''
+                    proj_base = os.path.splitext(os.path.basename(proj_path))[0].lower() if proj_path else ''
+                    if proj_base != 'map_view' and attribute_to_check in ["street_name", "location"]:
+                        continue # Nie sprawdzamy adresów w plikach wewnątrzbudynkowych
+
+                    if attribute_to_check == "street_name" and layer_to_check.currentText() in ["Punkt dostępowy", "Studnia", "Słup"]:
+                        continue  # te przypadki wymagają sprawdzenia powiązanych obiektów i są rozpatrywane w innej funkcji
+
                     for feature in filtered_layer.getFeatures():
                         if not feature[attribute]:
                             fid = feature['fid'] if 'fid' in feature.fields().names() else feature.id()
@@ -423,10 +381,113 @@ class VerifyAttributes2:
                                 self.error_features[layer_name]['errors'].append(msg_null)
                             else:
                                 self.ERRORS_DICT[layer_name][f'{fid}'][f'{fieldnames_alias[attribute]}'] = 'NULL'
-                                msg_null = f"NULL {attribute_to_check}  |  {layer_name}  |  fid: {fid}\n"
+                                msg_null = f"NULL {fieldnames_alias[attribute]}  |  {layer_name}  |  fid: {fid}\n"
                                 self.errors.append(msg_null)
                                 self.error_features[layer_name]['features'].append(feature)
                                 self.error_features[layer_name]['errors'].append(msg_null)
+
+
+    def check_NULL_address(self):
+        proj_path = QgsProject.instance().fileName() or ''
+        proj_base = os.path.splitext(os.path.basename(proj_path))[0].lower() if proj_path else ''
+        if proj_base != 'map_view':
+            return
+
+        mufa_layer = self.layer_from_combo(self.dlg.comboBoxMufa)
+        zapas_layer = self.layer_from_combo(self.dlg.comboBoxZapas)
+
+        v_structures_layer = None
+        for lyr in QgsProject.instance().mapLayers().values():
+            name_l = lyr.name().lower()
+            if 'v_structures' in name_l:
+                v_structures_layer = lyr
+                break
+        if v_structures_layer is None:
+            return
+
+        mufa_fieldnames = [f.name() for f in mufa_layer.fields()]
+        location_idx = self.alias_index(slownik, 'location', mufa_fieldnames)
+
+        vs_fieldnames = [f.name() for f in v_structures_layer.fields()]
+        name_idx = self.alias_index(slownik, 'name', vs_fieldnames)
+
+        id_idx = None
+        for i, f in enumerate(vs_fieldnames):
+            if f.lower() == 'fid':
+                id_idx = i
+                break
+
+        # Jeśli brakuje wymaganych indeksów, kończ sprawdzanie
+        if name_idx is None or id_idx is None or location_idx is None:
+            return
+
+        # mufa_set jest zbiorem struktur, do których przypisana jest mufa.
+        # zapas_set jest zbiorem struktur, do których przypisany jst zapas.
+        mufa_set = set()
+        zapas_set = set()
+
+        mufa_str_nadrz = [feat["Struktura nadrzędna"] for feat in mufa_layer.getFeatures()]
+        zapas_str_nadrz = [feat["Struktura nadrzędna"] for feat in zapas_layer.getFeatures()]
+
+        for s in v_structures_layer.getFeatures():
+            sid = s.attributes()[id_idx]
+            sname = s.attributes()[name_idx]
+            sname = sname.split(' (')[0]
+            if sid is None:
+                continue
+            if sid in mufa_str_nadrz and sname:
+                mufa_set.add(sname)
+            if sid in zapas_str_nadrz and sname:
+                zapas_set.add(sname)
+
+
+        studnia_layer = self.layer_from_combo(self.dlg.comboBoxStudnia)
+        slup_layer = self.layer_from_combo(self.dlg.comboBoxSlup)
+        punkt_layer = self.layer_from_combo(self.dlg.comboBoxPunkt)
+
+        layers_to_check = [
+            studnia_layer,
+            slup_layer,
+            punkt_layer
+        ]
+
+        for layer in layers_to_check:
+            layer_name = layer.name()
+            filtered_layer = self.filtered_layers.get(layer_name)
+            if filtered_layer is None:
+                continue
+
+            fieldnames = [field.name() for field in filtered_layer.fields()]
+            adres = self.alias_index(slownik, "street_name", fieldnames)
+            for feat in filtered_layer.getFeatures():
+                if layer == studnia_layer or layer == slup_layer:
+                    if not feat[adres] and feat["Nazwa"] not in mufa_set:
+                        fieldnames_alias = [field.alias() for field in filtered_layer.fields()]
+                        fid = feat['fid'] if 'fid' in feat.fields().names() else feat.id()
+
+                        self.ERRORS_DICT[layer_name][f'{fid}'][f'{fieldnames_alias[adres]}'] = 'NULL'
+                        msg_null = f"NULL {fieldnames_alias[adres]}  |  {layer_name}  |  fid: {fid}\n"
+                        self.errors.append(msg_null)
+                        self.error_features[layer_name]['features'].append(feat)
+                        self.error_features[layer_name]['errors'].append(msg_null)
+
+                elif layer == punkt_layer:
+                    if not feat[adres] and feat["Nazwa"] not in zapas_set:
+                        fieldnames_alias = [field.alias() for field in layer.fields()]
+                        fid = feat['fid'] if 'fid' in feat.fields().names() else feat.id()
+
+                        self.ERRORS_DICT[layer_name][f'{fid}'][f'{fieldnames_alias[adres]}'] = 'NULL'
+                        msg_null = f"NULL {fieldnames_alias[adres]}  |  {layer_name}  |  fid: {fid}\n"
+                        self.errors.append(msg_null)
+                        self.error_features[layer_name]['features'].append(feat)
+                        self.error_features[layer_name]['errors'].append(msg_null)
+
+
+
+
+
+
+
 
 
     def check_zapas_intersects_kabel(self):
@@ -1328,8 +1389,8 @@ class VerifyAttributes2:
             self.error_features = {}
             self.create_filtered_layers()
             self.create_ERRORS_DICT()
-            # self.check_punkt_dostepowy_adres()
             self.check_for_NULLS()
+            self.check_NULL_address()
             self.check_zapas_intersects_kabel()
             self.check_mufa()
             self.check_typ_wlasnosci()
@@ -1339,12 +1400,12 @@ class VerifyAttributes2:
             self.check_duplicate_geometries()
             self.check_nazwa_duplicates()
 
+
             # Tworzenie warstw błędów zawarto w osobnej metodzie
             self.create_error_layers()  # Tworzy warstwy wirtualne na podstawie zebranych błędów i ustawia im style i etykiety
             self.add_error_columns()
             self.populate_error_columns()
             self.delete_empty_error_columns()
-            # self.check_studnia_slup_address()
             # self.write_results()
 
             self.progress.setMaximum(1)
