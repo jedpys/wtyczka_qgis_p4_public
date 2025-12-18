@@ -456,10 +456,12 @@ class VerifyAttributes2:
             slup_layer,
             punkt_layer
         ]
-
+        self.progress.setMaximum(len(layers_to_check))
 
         # Sprawdzenie wypełnienia adresu pod warunkiem, że Struktura posiada mufę lub zapas światłowodowy
         for layer in layers_to_check:
+            self.update_progress_bar("Sprawdzanie wartości NULL adresów")
+
             layer_name = layer.name()
             filtered_layer = self.filtered_layers.get(layer_name)
 
@@ -559,7 +561,7 @@ class VerifyAttributes2:
             return
         layer = self.filtered_layers.get(source_layer.name())
         if not layer:
-            return  # Jeśli nie ma elementów do sprawdzenia funkcja to koniec działania funkcji
+            return  # Jeśli nie ma elementów do sprawdzenia to koniec działania funkcji
 
         original_layer_name = source_layer.name()
         self.progress.setMaximum(layer.featureCount())
@@ -646,7 +648,7 @@ class VerifyAttributes2:
             return None
 
         for feature in mufa_layer.getFeatures():
-            self.update_progress_bar("Sprawdzanie lokalizacji mufy ")
+            self.update_progress_bar("Sprawdzanie lokalizacji mufy")
             fid = feature['fid'] if 'fid' in feature.fields().names() else feature.id()
             if location_idx is None:
                 msg = "Brak pola lokalizacji"
