@@ -529,7 +529,7 @@ class VerifyAttributes2:
                     if zapas_feat['fid'] == fid:
                         zapas = zapas_feat
 
-                        msg_doesnt_intersect = f"Nie jest na kablu  |  {layer_zapas.name()}  |  fid: {fid}\n"
+                        msg_doesnt_intersect = f"Zapas nie jest na kablu  |  {source_kabel.name()}  |  fid: {fid}\n"
                         self.ERRORS_DICT[original_zapas_name][f'{fid}']['intersekcjaKabel'] = 'Zapas nie jest na kablu'
                         self.errors.append(msg_doesnt_intersect)
                         self.error_features[original_zapas_name]['features'].append(zapas)
@@ -737,7 +737,7 @@ class VerifyAttributes2:
             for feature in layer.getFeatures():
                 if (feature[owner_type] == 'Własna - P4' and feature[owner] not in ('P4', 'UPC')) or (
                         feature[owner_type] == 'PŚO' and feature[owner] not in ('PŚO', 'FiberForce')):
-                    msg = f"Niezgodność typu własności ({feature[owner_type]}) i właściciela ({feature[owner]})  |  {source_layer.name()}  |  fid: {feature['fid']}\n"
+                    msg = f"Niezgodność typu własności ({feature[owner_type]}) i właściciela ({feature[owner]})  |  {source_layer.name()}  |  fid: {feature['fid']} \n"
                     self.ERRORS_DICT[f'{original_layer_name}'][f'{feature["fid"]}']['typWłasności'] = msg
                     self.error_features[original_layer_name]['features'].append(feature)
                     self.error_features[original_layer_name]['errors'].append(msg)
@@ -1143,15 +1143,12 @@ class VerifyAttributes2:
         if field_idx == -1:
             return
         for feat in layer.getFeatures():
-            try:
-                if feat["fid"] == int(fid_key):
-                    layer.startEditing()
-                    layer.changeAttributeValue(feat.id(), field_idx,
-                                               self.ERRORS_DICT[layer_key][fid_key][error_key])
-                    layer.commitChanges()
-                    break
-            except Exception:
-                continue
+            if feat["fid"] == int(fid_key):
+                layer.startEditing()
+                layer.changeAttributeValue(feat.id(), field_idx,
+                                           self.ERRORS_DICT[layer_key][fid_key][error_key])
+                layer.commitChanges()
+
 
     def populate_error_columns(self):
         '''
@@ -1161,6 +1158,9 @@ class VerifyAttributes2:
         layer_keys = self.ERRORS_DICT.keys()
         self.progress.setMaximum(len(layer_keys))
 
+        # Loop przechodzi po wartościach w słowniku z błędami. Dla każdej warstwy i obiektu z niej
+        # wyciąga wartości kluczy błędów i wpisuje je do odpowiedniej kolumny warstwy.
+        # Jeśli błędem jest brak atrybutu, loop agreguje wszystkie błędy tego typu i wpisuje w jedną kolumnę
         for layer_key in layer_keys:
             self.update_progress_bar(f"Wpisywanie błędów do kolumn warstwy {layer_key}")
 
@@ -1178,20 +1178,15 @@ class VerifyAttributes2:
                         self.error_key_handler(layer_key, fid_key, error_key)
 
                     else:
-                        if error_key not in not_NULL_errors:
-                            fid_NULL += f"{error_key} | "
-                            field_idx = layer.fields().indexOf("Wartości NULL")
-                            if field_idx == -1:
-                                continue
-                            for feat in layer.getFeatures():
-                                try:
-                                    if feat["fid"] == int(fid_key):
-                                        layer.startEditing()
-                                        layer.changeAttributeValue(feat.id(), field_idx, fid_NULL)
-                                        layer.commitChanges()
-                                        break
-                                except Exception:
-                                    continue
+                        fid_NULL += f"{error_key} | "
+                        field_idx = layer.fields().indexOf("Wartości NULL")
+                        if field_idx == -1:
+                            continue
+                        for feat in layer.getFeatures():
+                            if feat["fid"] == int(fid_key):
+                                layer.startEditing()
+                                layer.changeAttributeValue(feat.id(), field_idx, fid_NULL)
+                                layer.commitChanges()
 
     def update_progress_bar(self, message):
         '''
@@ -1403,5 +1398,6 @@ class VerifyAttributes2:
             self.progress.setMaximum(1)
             self.progress.setValue(0)
             self.update_progress_bar(f"Koniec działania wtyczki")
+            print(self.ERRORS_DICT)
             time.sleep(1)
             print("koniec")
