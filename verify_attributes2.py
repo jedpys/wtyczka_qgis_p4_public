@@ -213,9 +213,10 @@ class VerifyAttributes2:
         self.dlg.lineEdit.setText(filename)
 
     def layer_from_combo(self, combo):
-        """
+        '''
         Zwraca warstwę z comboboxa albo None, gdy wybrano 'Brak' lub nie znaleziono warstwy.
-        """
+        '''
+
         try:
             name = combo.currentText().strip()
         except Exception:
@@ -227,7 +228,6 @@ class VerifyAttributes2:
 
     def alias_index(self, dict, attribute, fieldnames):
         '''
-        alias_index
         Wyciąga poprawną nazwę kolumny atrybutów ze słownika. Zwraca numeryczny index kolumny
         '''
 
@@ -241,7 +241,6 @@ class VerifyAttributes2:
 
     def create_ERRORS_DICT(self):
         '''
-        create_ERRORS_DICT
         Tworzy strukturę słownika z błędami
         '''
 
@@ -337,7 +336,6 @@ class VerifyAttributes2:
 
     def check_for_NULLS(self):
         '''
-        check_for_NULLS
         Sprawdza czy wartość odpowiednich atrybutów i funkcji jest NULL.
         '''
 
@@ -354,7 +352,6 @@ class VerifyAttributes2:
             layer_name = source_layer.name()
             fieldnames = [field.name() for field in filtered_layer.fields()]
             fieldnames_alias = [field.alias() for field in filtered_layer.fields()]
-            print(fieldnames, fieldnames_alias)
 
             for attribute_to_check in self.required_NULL_checks.get(layer_to_check):
                 attribute = self.alias_index(slownik, attribute_to_check, fieldnames)
@@ -388,11 +385,20 @@ class VerifyAttributes2:
 
 
     def check_NULL_address(self):
+        '''
+        Sprawdza, czy adres jest wpisany dla studni, słupów i punktów dostępowych.
+        Sprawdza tylko, kiedy dowiązana jest mufa lub zapas światłowodowy.
+        Nie sprawdza dla plików wewnątrzbudynkowych
+        '''
+
+        # Odfiltrowanie plików wewnątrzbudynkowych
         proj_path = QgsProject.instance().fileName() or ''
         proj_base = os.path.splitext(os.path.basename(proj_path))[0].lower() if proj_path else ''
         if proj_base != 'map_view':
             return
 
+
+        # Stworzenie pliku v_structures, używanego do odkodowania struktur w kolumnach ze strukturami nadrzędnymi
         mufa_layer = self.layer_from_combo(self.dlg.comboBoxMufa)
         zapas_layer = self.layer_from_combo(self.dlg.comboBoxZapas)
 
@@ -451,9 +457,12 @@ class VerifyAttributes2:
             punkt_layer
         ]
 
+
+        # Sprawdzenie wypełnienia adresu pod warunkiem, że Struktura posiada mufę lub zapas światłowodowy
         for layer in layers_to_check:
             layer_name = layer.name()
             filtered_layer = self.filtered_layers.get(layer_name)
+
             if filtered_layer is None:
                 continue
 
@@ -461,7 +470,7 @@ class VerifyAttributes2:
             adres = self.alias_index(slownik, "street_name", fieldnames)
             for feat in filtered_layer.getFeatures():
                 if layer == studnia_layer or layer == slup_layer:
-                    if not feat[adres] and feat["Nazwa"] not in mufa_set:
+                    if not feat[adres] and feat["Nazwa"] in mufa_set:
                         fieldnames_alias = [field.alias() for field in filtered_layer.fields()]
                         fid = feat['fid'] if 'fid' in feat.fields().names() else feat.id()
 
@@ -472,8 +481,8 @@ class VerifyAttributes2:
                         self.error_features[layer_name]['errors'].append(msg_null)
 
                 elif layer == punkt_layer:
-                    if not feat[adres] and feat["Nazwa"] not in zapas_set:
-                        fieldnames_alias = [field.alias() for field in layer.fields()]
+                    if not feat[adres] and feat["Nazwa"] in zapas_set:
+                        fieldnames_alias = [field.alias() for field in filtered_layer.fields()]
                         fid = feat['fid'] if 'fid' in feat.fields().names() else feat.id()
 
                         self.ERRORS_DICT[layer_name][f'{fid}'][f'{fieldnames_alias[adres]}'] = 'NULL'
@@ -483,16 +492,8 @@ class VerifyAttributes2:
                         self.error_features[layer_name]['errors'].append(msg_null)
 
 
-
-
-
-
-
-
-
     def check_zapas_intersects_kabel(self):
         '''
-        check_zapas_intersects_kabel
         Sprawdza, czy zapas geometrycznie znajduje się na kablu
         '''
 
@@ -710,7 +711,6 @@ class VerifyAttributes2:
 
     def check_typ_wlasnosci(self):
         '''
-        check_typ_wlasnosci
         Sprawdza, czy właścicel i typ własności warstw do siebie pasują
         '''
 
@@ -743,7 +743,6 @@ class VerifyAttributes2:
 
     def check_budynek(self):
         '''
-        check_budynek
         Sprawdza, czy obiekty z warstwy budynków są poligonami. Jeśli nie są, sprawdza, czy są zamkniętą polilinią
         '''
 
@@ -789,7 +788,6 @@ class VerifyAttributes2:
 
     def check_kabel_endpoints(self):
         '''
-        check_kabel_endpoints
         Sprawdza, czy na końcówkach kabla znajduje się mufa, szafka, punkt dostępowy, studnia lub słup
         '''
 
@@ -923,7 +921,6 @@ class VerifyAttributes2:
 
     def check_nazwa_duplicates(self):
         '''
-        check_nazwa_duplicates
         Sprawdza, czy w atrybucie nazwy nie ma powtarzającuch się wartości
         '''
 
@@ -966,7 +963,6 @@ class VerifyAttributes2:
 
     def check_duplicate_geometries(self):
         '''
-        check_duplicate_geometries
         Sprawdza, czy w warstwie nie ma obiektów o tej samej geometrii
         '''
 
@@ -1009,7 +1005,6 @@ class VerifyAttributes2:
 
     def write_results(self):
         '''
-        write_results
         Wpisuje błędy z errors do pliku wskazanego w UI
         '''
 
@@ -1023,7 +1018,6 @@ class VerifyAttributes2:
 
     def add_attribute_field(self, lay, attribute_string):
         '''
-        add_attribute_fields
         Dodaje kolumnę z atrybutem do warstwy
         '''
 
@@ -1039,7 +1033,6 @@ class VerifyAttributes2:
 
     def add_error_columns(self):
         '''
-        add_error_columns
         Dodaje kolumny z błędami do warstw. Po stworzeniu funkcji z nowym sprawdzeniem należy dodać tutaj fragment kodu,
         by warstwa miała kolumnę na nowy błąd. Nazwę tego błędu należy wpisać do not_NULL_errors
         '''
@@ -1136,7 +1129,6 @@ class VerifyAttributes2:
 
     def error_key_handler(self, layer_key, fid_key, error_key):
         '''
-        error_key_handler
         Wpisuje wartość z ERRORS_DICT na odpowiednie miejsce w warstwie błędu (to stworzone w add_error_columns)
         '''
 
@@ -1161,7 +1153,6 @@ class VerifyAttributes2:
 
     def populate_error_columns(self):
         '''
-        populate_error_columns
         Wpisuje błędy z ERRORS_DICT i błędy wartości NULL do warstw błędów
         '''
 
@@ -1170,7 +1161,7 @@ class VerifyAttributes2:
 
         for layer_key in layer_keys:
             self.update_progress_bar(f"Wpisywanie błędów do kolumn warstwy {layer_key}")
-            # Get error layer once; skip if it doesn't exist
+
             layer_name = f"Errors_{layer_key}"
             layers = QgsProject.instance().mapLayersByName(layer_name)
             if not layers:
@@ -1202,9 +1193,8 @@ class VerifyAttributes2:
 
     def update_progress_bar(self, message):
         '''
-        update_progress_bar
-        Posuwa progress bar o wartość 1 i nadaje mu wiadomość. Długość progress bara progress.setValue musi być wcześniej
-        ustalona, np. liczba warstw czy obiektów w iteracji.
+        Posuwa progress bar o wartość 1 i nadaje mu wiadomość.
+        Długość progress bara progress.setValue musi być wcześniej ustalona, np. liczba warstw czy obiektów w iteracji.
         '''
 
         self.progressMessageBar = iface.messageBar().createMessage(f"{message}")
@@ -1215,7 +1205,6 @@ class VerifyAttributes2:
 
     def delete_empty_error_columns(self):
         '''
-        delete_empty_error_columns
         Usuwa kolumny na błędy, do któych nie wpisano żadnego błędu (są tam same wartości NULL)
         '''
 
@@ -1242,6 +1231,7 @@ class VerifyAttributes2:
                         dp = layer.dataProvider()
                         dp.deleteAttributes([idx])
                         layer.updateFields()
+
 
     def create_error_layers(self):
         self.progress.setMaximum(len(self.error_features))
